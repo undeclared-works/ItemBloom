@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 test('main JavaScript parses; branding and PWA identity are consistent',()=>{
  for(const [,source] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(source.trim())new vm.Script(source);
  assert.ok(!/cloudflare/i.test(html));
- assert.match(html,/v1\.0\.0-beta\.11/);
+ assert.match(html,/v1\.0\.0-beta\.13-dev/);
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest')));
  assert.equal(manifest.id,'./');assert.equal(manifest.scope,'./');assert.match(manifest.name,/Beta 13 Dev/);
  assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/beta13/);

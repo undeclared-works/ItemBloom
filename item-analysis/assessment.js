@@ -37,7 +37,7 @@ function rules(snapshot){
 function compatible(base,other){
  const a=rules(base),b=rules(other);
  check(a.n===b.n,'Item count differs.');
- check(JSON.stringify(a.points)===JSON.stringify(b.points)&&JSON.stringify(a.modes)===JSON.stringify(b.modes)&&a.choiceCount===b.choiceCount,'Scoring weights, modes or choice count differ.');
+ check(JSON.stringify(a.points)===JSON.stringify(b.points)&&JSON.stringify(a.modes)===JSON.stringify(b.modes)&&a.choiceCount===b.choiceCount,'Scoring weights, modes or choice count differ. Reverify the section against the current shared rules.');
  // Correct-count data contains no reconstructable answer key; require an explicit
  // teacher attestation (UI) and reject any supplied conflicting keys.
  for(let i=0;i<a.n;i++)if(a.points[i]>0&&a.key[i].length&&b.key[i].length)check(JSON.stringify(a.key[i])===JSON.stringify(b.key[i]),'Answer key differs at item '+(i+1)+'.');
@@ -83,10 +83,11 @@ function validateSectionDraft(parser,data,choiceCount){
 }
 function makeSection(parser,base,data,{id,name,previous=null,adoptRules=false}){
  const r=rules(base);check(typeof id==='string'&&id.length&&data.itemCount===r.n,'Section identity or item count differs.');
- const d=clone(data);validateSectionDraft(parser,d,r.choiceCount);
  const prior=previous?.snapshot;
  const profile=prior&&!adoptRules?rules(prior):r;
+ const d=clone(data);validateSectionDraft(parser,d,profile.choiceCount);
  const snapshot={data:d,key:clone(profile.key),originalKey:clone(prior?.originalKey||d.answerKey),points:[...profile.points],modes:[...profile.modes],choiceCount:profile.choiceCount,threshold:base.threshold,groupPercent:base.groupPercent,linkedAssessment:clone((prior&&!adoptRules?prior.linkedAssessment:base.linkedAssessment)||null),competencyMap:clone((prior&&!adoptRules?prior.competencyMap:base.competencyMap)||[]),bloomMap:clone((prior&&!adoptRules?prior.bloomMap:base.bloomMap)||[]),paper:clone(prior?.paper||null),manualMode:d.entryMode==='full'?'full':null,sectionsText:name,edits:clone(prior?.edits||[]),statisticalMethodologyVersion:parser.methodology.version,view:'import'};
+ if(prior&&mode(d)==='full'){const originals=new Map(prior.data.learners.map(l=>[l.id,l]));for(const l of d.learners){const old=originals.get(l.id);if(old)for(let j=0;j<r.n;j++)if(old.answers[j]!==l.answers[j])snapshot.edits.push({learner:l.id,item:j+1,from:old.answers[j],to:l.answers[j]});}}
  // Keep the exact source answer key intact. Adopting shared rules is an explicit
  // teacher action; correct-count records must be reverified against those rules.
  return {id,name,managed:true,metadata:{...previous?.metadata,id,section:name,filename:d.filename,source:d.provider,itemCount:d.itemCount,learnerCount:d.examineeCount,updatedAt:new Date().toISOString()},snapshot};
@@ -97,7 +98,7 @@ function evaluate(parser,base,sections){
  const r=rules(base),n=r.n,ids=new Set(),names=new Set(),learners=[],analyses=[],key=r.key.map(k=>[...k]);
  let population=0,allFull=true,allOptions=true,allHaveOptions=true;
  // Resolve keys before scoring; counts-only inputs do not invent keys.
- for(const section of sections){const s=section.snapshot;check(typeof section.id==='string'&&!ids.has(section.id),'Duplicate section record.');ids.add(section.id);const name=String(section.name||'').trim().toLocaleLowerCase();check(name&&!names.has(name),'Duplicate section name.');names.add(name);compatible(base,s);const b=rules(s);
+ for(const section of sections){const s=section.snapshot;check(typeof section.id==='string'&&!ids.has(section.id),'Duplicate section record.');ids.add(section.id);const name=String(section.name||'').trim().toLocaleLowerCase();check(name&&!names.has(name),'Duplicate section name.');names.add(name);compatible(base,s);const b=rules(s);if(section.managed)check(JSON.stringify(r.key)===JSON.stringify(b.key),'Shared key changed for '+section.name+'. Open Edit and explicitly reverify this section against the current scoring rules.');
   for(let j=0;j<n;j++)if(r.points[j]>0&&b.key[j].length){check(!key[j].length||JSON.stringify(key[j])===JSON.stringify(b.key[j]),'Incompatible answer key at item '+(j+1)+'.');key[j]=b.key[j];}
  }
  const choices=Array(n).fill(r.choiceCount);

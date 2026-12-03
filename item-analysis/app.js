@@ -30,7 +30,7 @@ function recordContext(){
 function safeWorkspaceMeta(){
  if(!state.data)return null;
  const linked=state.linkedAssessment||{};
- return {id:workspaceId,source:state.data.provider||state.data.sourceSchema||'Imported',filename:state.data.filename||'Results',linkedAssessmentTitle:linked.title||'',grade:linked.grade||'',subject:linked.subject||'',section:sectionsDisplay(state.sectionsText)||linked.section||'',term:linked.term||'',schoolYear:linked.schoolYear||'',testType:linked.testType||'',otherTestType:linked.otherTestType||'',itemCount:state.data.itemCount,learnerCount:state.data.examineeCount,updatedAt:new Date().toISOString()};
+ return {sectionSummary:state.attachedSections.length?String(state.attachedSections.length+1)+' sections':'',id:workspaceId,source:state.data.provider||state.data.sourceSchema||'Imported',filename:state.data.filename||'Results',linkedAssessmentTitle:linked.title||'',grade:linked.grade||'',subject:linked.subject||'',section:sectionsDisplay(state.sectionsText)||linked.section||'',term:linked.term||'',schoolYear:linked.schoolYear||'',testType:linked.testType||'',otherTestType:linked.otherTestType||'',itemCount:state.data.itemCount,learnerCount:state.data.examineeCount,updatedAt:new Date().toISOString()};
 }
 function showSaveFailure(){
  let status=$('localSaveStatus');
@@ -498,7 +498,7 @@ function renderSectionEditor(previous=null){
   if(!previous&&!confirm('Confirm that this section took the same actual examination with matching item numbers and shared scoring rules, and has no overlapping examinees. Imported points are not verified maximum weights. Continue?'))return;
   const record=assessment.makeSection(parser,shared,draft,{id,name:nm,previous:baseline,adoptRules:adopt.checked});
   if(previous)state.attachedSections=state.attachedSections.map(s=>s.id===id?record:s);else state.attachedSections=[...state.attachedSections,record];
-  state.scopeIds=[id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();dialog.close();
+  if(!previous)state.scopeIds=[id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();dialog.close();
  }catch(e){status.textContent=e.message;}};
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});showDraft();dialog.showModal();
 }
@@ -509,13 +509,13 @@ function currentSection(){
 function renderSectionPanel(){
  const box=$('sectionPanel');clear(box);if(!state.data)return;
  const current=currentSection();
- box.append(el('p',{class:'subtle'},'Primary section: '+current.name+' · '+state.data.examineeCount+' examinees. Add or edit sections here; imported and attached records are local copies. Select one or more sections for analysis.'));
+ box.append(el('p',{class:'subtle'},'Primary section: '+current.name+' · '+state.data.examineeCount+' examinees. Add or edit sections here; imported and attached records are local copies. Select one or more sections for analysis. Shared scoring changes require section reverification.'));
  const records=[current,...state.attachedSections];
  const all=el('button',{type:'button',class:'light'},'Select all sections');all.onclick=()=>{state.scopeIds=records.map(s=>s.id);invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};box.append(all);
  for(const s of records){
   const row=el('div',{class:'ib-inline-actions'}),label=el('label'),tick=el('input',{type:'checkbox'});tick.checked=state.scopeIds.length?state.scopeIds.includes(s.id):s.id===current.id;
   tick.onchange=()=>{const selected=state.scopeIds.length?[...state.scopeIds]:[current.id];state.scopeIds=tick.checked?[...new Set([...selected,s.id])]:selected.filter(x=>x!==s.id);if(!state.scopeIds.length)state.scopeIds=[current.id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};
-  label.append(tick,document.createTextNode(' '+s.name+' · '+s.snapshot.data.examineeCount));row.append(label);
+  label.append(tick,document.createTextNode(' '+s.name+' · '+s.snapshot.data.examineeCount));row.append(label);if(s.id!==current.id){const d=s.snapshot.data,missing=assessment.mode(d)==='correct'?d.correctCounts.filter(v=>v===null).length:d.invalidCells||0;if(missing)row.append(el('span',{class:'subtle'},missing+' incomplete / invalid entries'));try{assessment.compatible(currentWorkspaceSnapshot(),s.snapshot);if(s.managed&&JSON.stringify(s.snapshot.key.map(k=>[...k].sort()))!==JSON.stringify(state.key.map(k=>[...k].sort())))throw Error('Shared key changed');}catch(e){row.append(el('span',{class:'subtle'},'Review scoring rules'));}}
   if(s.id!==current.id){const edit=el('button',{type:'button',class:'light'},'Edit');edit.onclick=()=>renderSectionEditor(s);row.append(edit);const remove=el('button',{type:'button',class:'light'},s.managed?'Remove':'Detach');remove.onclick=()=>{if(!confirm('Remove this section from this assessment? The local section copy will be removed; any independent source record stays intact.'))return;state.attachedSections=state.attachedSections.filter(x=>x.id!==s.id);state.scopeIds=state.scopeIds.filter(id=>id!==s.id);if(!state.scopeIds.length)state.scopeIds=[current.id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};row.append(remove);}
   box.append(row);
  }
@@ -531,11 +531,11 @@ async function attachSection(){
   const record=await api.load(select.value);if(generation!==workspaceGeneration)throw Error('Workspace changed.');if(!record)throw Error('Record is missing.');
   const s=record.snapshot,nm=name.value.trim();if(!nm||[currentSection(),...state.attachedSections].some(x=>x.name.trim().toLowerCase()===nm.toLowerCase()))throw Error('Enter a unique section name.');
   assessment.compatible(currentWorkspaceSnapshot(),s);
-  const copy={...s};delete copy.attachedSections;delete copy.scopeIds;
+  if(s.attachedSections?.length&&!confirm('This saved assessment contains additional sections. Attach its primary section only?'))return;const copy={...s};delete copy.attachedSections;delete copy.scopeIds;
   if(!confirm('Confirm this is the same actual examination, exact item numbering, answer key and scoring rules, with no overlapping examinees. Counts-only results cannot be independently checked against a key. Attach a local snapshot?'))return;
   const section={id:record.metadata.id,name:nm,metadata:record.metadata,snapshot:copy};
   assessment.evaluate(parser,currentWorkspaceSnapshot(),[section]);
-  state.attachedSections=[...state.attachedSections,section];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();dialog.close();
+  if(state.attachedSections.length>=100)throw Error('Maximum 100 additional sections.');if(sectionRecords().reduce((n,s)=>n+s.snapshot.data.examineeCount,0)+s.data.examineeCount>20000)throw Error('Combined examinee limit exceeded.');state.attachedSections=[...state.attachedSections,section];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();dialog.close();
  }catch(e){status.textContent=e.message;}finally{add.disabled=false;}};
  body.append(el('h2',{},'Attach saved section'),select,name,status,add,cancel);dialog.append(body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
  }catch(e){alert(e.message);}
@@ -565,7 +565,7 @@ function setCSV(data,deferRender=false){invalidOptionInputs.clear();responseRowP
  state.choiceCount=Math.max(4,maxAnswer);renderChoiceCount();updateHistoryButtons();keyNotice('');
  if(state.choiceCount>4)data.warnings.push(`Detected option ${String.fromCharCode(64+state.choiceCount)}; the answer choices setting was adjusted from the default 4 to ${state.choiceCount}.`);
  editingLearnerId=null;multipleEntryMode.clear();$('searchLearner').value='';$('passThreshold').value='70';$('groupPercent').value='27';$('tab-analysis').disabled=true;if(!deferRender){refreshReadiness();renderImport();switchView('import');}
- if(!loadingWorkspace){workspaceBaseline=null;conflictBlocked=false;workspaceId='ib-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);scheduleWorkspaceSave();void refreshAssessmentOptions();}
+ if(!loadingWorkspace){workspaceBaseline=null;conflictBlocked=false;workspaceId='ib-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);renderSectionPanel();scheduleWorkspaceSave();void refreshAssessmentOptions();}
  }
 let replacingWorkspace=false;
 async function replaceCSV(data){
@@ -653,7 +653,7 @@ function confirmExcelKeyReview(){
  if(!confirm('This workbook contains ambiguous or conflicting answer-key sources. Unlabeled rows were not accepted and conflicts were left blank. Verify the official answers in the Answer Key Editor.\n\nCurrent key: '+state.key.map((k,i)=>(i+1)+': '+k.join('/')).join(', ')+'\n\nOK confirms these teacher-verified answers. Cancel returns to the editor.'))return false;
  state.data.keyReviewConfirmation=key;scheduleWorkspaceSave();return true;
 }
-function performAnalysis(){if(selectedSections().length&&selectedSections().every(s=>s.id!==workspaceId)){try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');scheduleWorkspaceSave();}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
+function performAnalysis(){if(!state.data)return;const pending=selectedSections().filter(s=>s.id!==workspaceId);const blankWarnings=pending.filter(s=>s.snapshot.manualMode==='full'&&s.snapshot.data.blankCells>0).map(s=>s.name+': '+s.snapshot.data.blankCells+' blank response cells');if(blankWarnings.length&&!confirm(blankWarnings.join('\n')+'\nBlanks count as incorrect. Continue?'))return;if(selectedSections().length&&selectedSections().every(s=>s.id!==workspaceId)){try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');scheduleWorkspaceSave();}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
  if(!confirmSourceScoring()){switchView('key');return;}
  if(state.manualMode==='full'&&state.data.blankCells>0&&!confirm(`${state.data.blankCells} response cells are blank and will count as incorrect. Continue to Item Analysis?`))return;
  try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');}
