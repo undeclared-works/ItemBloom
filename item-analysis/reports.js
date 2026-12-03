@@ -1,0 +1,108 @@
+/* Beta 14 formal reporting. All values are projections of the validated analysis, not independent estimates. */
+(function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;root.ItemBloomReports=api;})(globalThis,()=>{
+'use strict';
+const titles={performance:'Class Performance Summary',mastery:'Learning Competency Mastery Report',items:'Overall Item Analysis',distractors:'Distractor Analysis',reliability:'Test Reliability Report',consolidated:'Consolidated Assessment Report',reconstruction:'Test Item Reconstruction Guide',intervention:'Instructional Intervention Plan'};
+const order=Object.keys(titles),finite=Number.isFinite,round=x=>finite(x)?Number(x.toFixed(2)):null;
+const fmt=x=>finite(x)?x.toFixed(2):'',pct=x=>finite(x)?x.toFixed(2)+'%':'';
+const labels={full:'Individual responses',options:'Option frequency counts',correct:'Correct response counts'};
+const clean=x=>String(x??'').trim();
+function available(a){
+ const scored=a.perItem.filter(i=>i.p!==null),cm=a.competencyMastery?.rows.filter(c=>c.mastery!==null)||[],evidence=scored.some(i=>i.action==='Review'||i.action==='Revise');
+ const yes=()=>({available:true,reason:''}),no=reason=>({available:false,reason});
+ return {performance:yes(),mastery:cm.length?yes():no('Map at least one scored item to a learning competency.'),items:yes(),distractors:(a.optionCountsAvailable||!a.aggregateOnly)&&scored.some(i=>i.options?.length)?yes():no('Option-selection frequencies are required for every selected section.'),reliability:finite(a.kr20)?yes():no(a.reliability?.reason||'Complete learner responses and nonzero binary-score variance required.'),consolidated:a.scope?.sections?.length>1?yes():no('Select at least two sections of the same assessment.'),reconstruction:evidence?yes():no('No scored items currently have evidence-based Review or Revise recommendations.'),intervention:cm.length?yes():no('Competency mastery requires mapped scored items.')};
+}
+function itemNums(map,items,index){return items.filter(i=>i.p!==null&&map[i.item-1]===index).map(i=>i.item).join(', ');}
+function table(headers,rows){return {headers,rows};}
+function doc(id,parts,notes=[]){return {id,title:titles[id],parts,notes};}
+function section(title,table,paragraphs=[]){return {title,table,paragraphs};}
+function metadata(a,snapshot,settings={}){
+ const l=snapshot.linkedAssessment||{},h=l.header||{},scope=a.scope?.sections||[];
+ const meta={assessment:clean(settings.assessment||l.title||snapshot.data.filename),grade:clean(settings.grade||l.grade),subject:clean(settings.subject||l.subject),term:clean(settings.term||l.term),schoolYear:clean(settings.schoolYear||l.schoolYear||h.sy),testType:clean(settings.testType||({termexam:'Term examination',summative1:'Summative test 1',summative2:'Summative test 2',other:l.otherTestType}[l.testType]||l.testType)),region:clean(settings.region??h.region),division:clean(settings.division??h.division),school:clean(settings.school??h.school),district:clean(settings.district??h.district),town:clean(settings.town??h.town),teacher:clean(settings.teacher??h.preparedName),checkedBy:clean(settings.checkedBy??h.checkedName),approvedBy:clean(settings.approvedBy??h.approvedName),section:scope.map(s=>s.name).join(' + ')||clean(snapshot.sectionsText),examinees:a.examineeCount,items:a.perItem.length,scoredItems:a.perItem.filter(i=>i.p!==null).length,totalPoints:round(a.total),source:scope.length?scope.map(s=>s.name+': '+(labels[s.input]||s.input)).join('; '):(a.aggregateOnly?(a.optionCountsAvailable?labels.options:labels.correct):labels.full),methodologyVersion:a.methodology.version,generatedDate:clean(settings.generatedDate)||new Date().toLocaleDateString('en-CA')};
+ if(Number.isSafeInteger(settings.enrolled)&&settings.enrolled>=a.examineeCount)meta.enrolled=settings.enrolled;
+ return meta;
+}
+function priorityRows(a,snapshot,threshold){
+ const map=snapshot.competencyMap||[];
+ return (a.competencyMastery?.rows||[]).filter(c=>c.mastery!==null&&c.mastery<threshold).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index).map(c=>({
+  id:String(c.id??c.index),competency:c.text,items:itemNums(map,a.perItem,c.index),mastery:c.mastery,interpretation:c.interpretation,
+  strategy:c.mastery<35?'Explicit reteaching; model and guide practice':c.mastery<50?'Small-group guided practice and corrective feedback':'Focused review, worked examples and independent practice',
+  activity:'Review the assessed skill using examples; practice aligned tasks; administer a short follow-up assessment.',
+  target:'Learners in the selected section(s) needing support; teacher verifies placement.',
+  timeline:'1–2 weeks (adjust as needed)',responsible:'Subject teacher',success:'At least '+threshold+'% on a comparable competency-aligned follow-up assessment.'
+ }));
+}
+function interventionKey(a,snapshot,threshold){
+ return JSON.stringify({scope:(a.scope?.sections||[]).map(s=>[s.id,s.examinees]).sort((x,y)=>String(x[0]).localeCompare(String(y[0]))),threshold,rows:priorityRows(a,snapshot,threshold).map(r=>[r.id,r.competency,r.items,r.mastery]),methodology:a.methodology.version});
+}
+function interventionPlan(a,snapshot,settings={}){
+ const threshold=finite(settings.interventionThreshold)&&settings.interventionThreshold>=0&&settings.interventionThreshold<=100?settings.interventionThreshold:75;
+ const key=interventionKey(a,snapshot,threshold),saved=settings.plan?.key===key?settings.plan.rows:null;
+ const rows=priorityRows(a,snapshot,threshold).map(row=>{
+  const prior=Array.isArray(saved)?saved.find(s=>s.id===row.id):null;
+  if(prior)for(const field of ['strategy','activity','target','timeline','responsible','success'])if(typeof prior[field]==='string')row[field]=prior[field].slice(0,1500);
+  return row;
+ });
+ return {key,threshold,rows,stale:!!settings.plan&&settings.plan.key!==key};
+}
+function reviewEvidence(i){
+ return (i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight')).join('; ');
+}
+function build(a,snapshot,settings={},selected=order){
+ if(!a||!Array.isArray(a.perItem)||!finite(a.mps)||!finite(a.mean)||!a.methodology)throw Error('Run a valid analysis first.');
+ const avail=available(a),meta=metadata(a,snapshot,settings),reports=[],scored=a.perItem.filter(i=>i.p!==null),map=snapshot.competencyMap||[],rows=snapshot.linkedAssessment?.rows||[],plan=interventionPlan(a,snapshot,settings);
+ const notesSmall=a.examineeCount<10?['Small population: use statistical indicators cautiously and review content alignment.']:[];
+ const full=!a.aggregateOnly,di=full&&a.groupAvailable,options=avail.distractors.available;
+ const hasMapping=scored.some(i=>map[i.item-1]!=null&&rows[map[i.item-1]]);
+ const dlNote='Difficulty (DL = correct ÷ examinees): 0–0.09 Very Difficult; >0.09–0.24 Difficult; >0.24–0.75 Average; >0.75–0.90 Easy; >0.90–1 Very Easy. Reference: GADGET 2022, locally approved corrected bands (original reference verification pending).';
+ const diNote='Signed discrimination (Di = upper-group correct proportion − lower-group correct proportion): <0.20 Poor; 0.20–<0.30 Marginal; 0.30–<0.40 Good; ≥0.40 Very good. Negative values require review. Ebel & Frisbie (1991); Kelley (1939). Each tail uses '+a.groupPercent+'% nominal membership ('+a.groupSize+' effective learners); boundary ties share fractional membership.';
+ const masteryNote='Mastery = weighted earned points ÷ possible mapped points × 100. Bands: ≥90 Highly Mastered; ≥75 Mastered; ≥50 Nearly Mastered; ≥35 Moving Towards Mastery; <35 Least Mastered. Adapted from the 2026–2027 Item Analysis System; classification uses unrounded values.';
+ const proficiencyNote='Proficiency bands: ≥90 Advanced; ≥85 Proficient; ≥80 Approaching Proficiency; ≥75 Developing; <75 Below Basic. Adapted from the 2026–2027 Item Analysis System. The criterion threshold is a separate setting.';
+ const add=r=>{if(selected.includes(r.id)&&avail[r.id].available)reports.push(r);};
+ const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',pct(a.mps)]];
+ if(meta.enrolled!==undefined)metrics.unshift(['Enrolled learners',meta.enrolled],['Participation rate',pct(a.examineeCount/meta.enrolled*100)]);
+ if(full)for(const [k,label] of [['median','Median'],['lowest','Lowest score'],['highest','Highest score'],['range','Range'],['variance','Population variance'],['sd','Population standard deviation']])if(finite(a[k]))metrics.push([label,round(a[k])]);
+ if(full&&finite(a.passed))metrics.push(['Criterion threshold',pct(a.threshold)],['Meeting criterion',a.passed],['Below criterion',a.below],['Percentage meeting criterion',pct(a.passed/a.examineeCount*100)]);
+ const performance=[section('Class statistics',table(['Measure','Result'],metrics))];
+ if(full&&a.proficiencyCounts)performance.push(section('Learner proficiency',table(['Level','Learners','Percentage'],Object.entries(a.proficiencyCounts).map(([k,v])=>[k,v,pct(v/a.examineeCount*100)]))));
+ add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.',proficiencyNote]:[]),...notesSmall]));
+ const cm=a.competencyMastery;
+ if(avail.mastery.available){
+  const all=cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index);
+  add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Learning competency','Items','Mastery','Interpretation'],all.map(c=>[c.text,itemNums(map,scored,c.index),pct(c.mastery),c.interpretation])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'. Excluded zero-weight items: '+cm.excluded+'.'])],[masteryNote,...notesSmall]));
+ }
+ const hasActions=scored.some(i=>i.action!=='More data needed'),ih=['Item',...(hasMapping?['Competency']:[]),'Correct','DL','Difficulty',...(di?['Di','Discrimination']:[]),...(hasActions?['Suggested action']:[])];
+ const ir=scored.map(i=>[i.item,...(hasMapping?[rows[map[i.item-1]]?.text||'']:[]),i.correct,round(i.p),i.difficulty,...(di?[round(i.d),i.discrimination||'']:[]),...(hasActions?[i.action==='More data needed'?'':i.action]:[])]);
+ add(doc('items',[section('Scored items',table(ih,ir),[scored.length+' scored item(s) of '+a.perItem.length+'. Teacher confirms final item decisions.'])],[dlNote,...(di?[diNote]:[]),...notesSmall]));
+ if(options){
+  const head=['Item','Option','Accepted answer','Selections','Selection %',...(di?['Option Di']:[]),'Review flags'];
+  const data=scored.flatMap(i=>i.options.map(o=>[i.item,o.option,o.accepted?'Yes':'No',o.count,pct(o.frequency),...(di?[round(o.d)]:[]),(o.flags||[]).join('; ')]));
+  const parts=[section('Option selection distribution',table(head,data),['Selection percentages use all examinees as denominator. Multiple marks may make percentages sum above 100%.'])];
+  if(full&&scored.some(i=>i.multipleCount>0))parts.push(section('Multiple-mark response combinations',table(['Item','Response','Count','Frequency','Full credit'],scored.filter(i=>i.multipleCount>0).flatMap(i=>(i.responseCombinations||[]).filter(o=>o.count>0).map(o=>[i.item,o.response,o.count,pct(o.frequency),o.correct?'Yes':'No'])))));
+  add(doc('distractors',parts,['Unselected or below 5% distractors warrant review; this is an advisory guideline. '+(di?'Nonnegative distractor discrimination also warrants review.':'')+' Reference: methodology '+a.methodology.version+'.',...(di?[diNote]:[]),...notesSmall]));
+ }
+ if(avail.reliability.available)add(doc('reliability',[section('Internal consistency',table(['Measure','Result'],[['KR-20',round(a.kr20)],['Interpretation',a.reliability.interpretation],['Examinees',a.examineeCount],['Scored items',a.reliability.itemCount??scored.length],['Scoring basis',a.reliability.basis||'Unweighted binary scores']]),a.kr20<0?['Negative reliability: investigate key accuracy, item relationships and scoring.']:[])],['KR-20 = k/(k−1) × (1 − Σp(1−p)/variance of binary totals). Population variance; unweighted dichotomous scores. Bands: ≥0.90 Excellent; ≥0.80 Very good; ≥0.70 Good; ≥0.60 Somewhat low; >0.50 Revision indicated; ≤0.50 Questionable. Reference: UT Austin classroom assessment interpretation.',...notesSmall]));
+ if(avail.consolidated.available){
+  const sections=a.scope.sections,compare=sections.map(s=>[s.name,labels[s.input]||s.input,s.examinees,round(s.mean),pct(s.mps)]);
+  compare.push(['Combined population','Pooled results',a.examineeCount,round(a.mean),pct(a.mps)]);
+  add(doc('consolidated',[section('Section performance comparison',table(['Section','Input method','Examinees','Mean','MPS'],compare)),section('Pooled class statistics',table(['Measure','Result'],metrics)),...(cm?.rows.some(c=>c.mastery!==null)?[section('Pooled competency mastery',table(['Learning competency','Mastery','Interpretation'],cm.rows.filter(c=>c.mastery!==null).map(c=>[c.text,pct(c.mastery),c.interpretation])))]:[])],['Combined results are recomputed from the selected population and are not an average of section-level percentages or reliability coefficients.',...(avail.mastery.available?[masteryNote]:[]),...notesSmall]));
+ }
+ if(avail.reconstruction.available){
+  const flagged=scored.filter(i=>i.action==='Revise'||i.action==='Review');
+  const guidance=i=>i.d!==null&&i.d<0?'Verify the key and scoring, wording and alignment before deciding on revision.':i.options?.some(o=>!o.accepted&&o.flags?.length)?'Review plausibility of distractors and question clarity; retain or revise after content review.':'Check cognitive demand, wording, alignment and instructional purpose; revise if warranted.';
+  add(doc('reconstruction',[section('Items requiring teacher review',table(['Item',...(hasMapping?['Competency']:[]),'Observed evidence','Recommendation','Proposed review action'],flagged.map(i=>[i.item,...(hasMapping?[rows[map[i.item-1]]?.text||'']:[]),reviewEvidence(i),i.action,guidance(i)])))],['Recommendations are advisory; statistical flags alone do not justify automatic deletion or proof of an instructional deficiency.',...notesSmall]));
+ }
+ if(avail.intervention.available){
+  const parts=plan.rows.length?[section('Priority competencies and proposed instructional actions',table(['Learning competency / baseline','Items','Suggested strategy and activity','Target group','Timeline / responsible','Success indicator'],plan.rows.map(r=>[r.competency+'\n'+pct(r.mastery)+' · '+r.interpretation,r.items,r.strategy+'\n'+r.activity,r.target,r.timeline+'\n'+r.responsible,r.success])))]:[section('Intervention priorities',null,['No mapped competency fell below the selected '+plan.threshold+'% planning threshold. Maintain instruction and monitor learning.'])];
+  add(doc('intervention',parts,['Planning threshold: '+plan.threshold+'% (editable; separate from learner proficiency and class criterion). Proposed activities require teacher review and follow-up evidence. Priority competencies are class-level findings, not a diagnosis of individual learners.',masteryNote,...notesSmall]));
+ }
+ return {version:'1.0.0',meta,reports,plan,availability:avail};
+}
+const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const lines=x=>esc(x).replace(/\r?\n/g,'<br>');
+function html(bundle,{landscape=false}={}){
+ const m=bundle.meta,fields=[['Grade',m.grade],['Subject',m.subject],['Section(s)',m.section],['Term',m.term],['Assessment type',m.testType],['School year',m.schoolYear],['Examinees',m.examinees],['Scored items',m.scoredItems+' of '+m.items],['Maximum score',m.totalPoints],['Data source',m.source],['Methodology version',m.methodologyVersion],['Date generated',m.generatedDate]].filter(([,v])=>v!==''&&v!=null);
+ const content=bundle.reports.map(r=>'<article class="report"><header><div class="agency">'+[m.region,m.division,m.district,m.school,m.town].filter(Boolean).map(esc).join('<br>')+'</div><h1>'+esc(r.title)+'</h1><p class="assessment">'+esc(m.assessment)+'</p></header><table class="meta"><tbody>'+fields.map(([k,v])=>'<tr><th>'+esc(k)+'</th><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table>'+r.parts.map(p=>'<section><h2>'+esc(p.title)+'</h2>'+p.paragraphs.map(v=>'<p>'+lines(v)+'</p>').join('')+(p.table?'<table><thead><tr>'+p.table.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+p.table.rows.map(row=>'<tr>'+row.map(v=>'<td>'+lines(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'')+'</section>').join('')+'<aside><h2>Notes and interpretation</h2>'+r.notes.map(n=>'<p>'+lines(n)+'</p>').join('')+'</aside><div class="signatures">'+[['Prepared by',m.teacher],['Checked by',m.checkedBy],['Approved by',m.approvedBy]].filter(([,v])=>v).map(([label,v])=>'<div><b>'+esc(v)+'</b><span>'+esc(label)+'</span></div>').join('')+'</div><footer>ItemBloom · statistical methodology '+esc(m.methodologyVersion)+'</footer></article>').join('');
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(m.assessment)+' – ItemBloom reports</title><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:12mm}*{box-sizing:border-box}body{margin:0;color:#151515;background:white;font:10pt Arial,sans-serif;line-height:1.3}.report{max-width:100%;padding:12px}.report+.report{break-before:page;page-break-before:always}header{text-align:center;margin:0 0 12px}.agency{font-size:9pt;line-height:1.35;font-weight:600}h1{font-size:15pt;text-transform:uppercase;margin:10px 0 3px}h2{font-size:11pt;margin:12px 0 5px;break-after:avoid;page-break-after:avoid}.assessment{font-weight:600;margin:0}p{margin:5px 0}table{border-collapse:collapse;width:100%;table-layout:auto;margin:5px 0 10px;font-size:9pt}th,td{border:1px solid #555;text-align:left;vertical-align:top;padding:5px;overflow-wrap:anywhere}th{background:#eee;font-weight:700}td:first-child{font-weight:500}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.meta{font-size:9pt}.meta th{width:27%;background:white}.meta td,.meta th{border:0;border-bottom:1px solid #bbb;padding:3px 6px}aside{font-size:8.5pt;line-height:1.35}.signatures{display:flex;gap:16px;justify-content:space-around;margin:28px 0 10px;break-inside:avoid}.signatures div{text-align:center;min-width:22%;border-top:1px solid #555;padding-top:4px}.signatures span{display:block;font-size:8pt}footer{font-size:8pt;text-align:center;border-top:1px solid #aaa;margin-top:14px;padding-top:4px}@media print{.report{padding:0}body{print-color-adjust:economy;-webkit-print-color-adjust:economy}th{background:#eee}}</style></head><body>'+content+'</body></html>';
+}
+return {titles,order,available,metadata,interventionPlan,build,html,esc};
+});
