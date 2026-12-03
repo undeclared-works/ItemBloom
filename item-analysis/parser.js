@@ -484,9 +484,20 @@
     for(const token of tokens)requireStat((/^[A-J]{2,10}$/.test(token)?[...token]:[token]).every(x=>set.has(x)),'Response or key exceeds configured options for item '+(j+1)+'.');
     return options;
   }
+  // Exact decimal threshold comparison; never use rounded presentation percentages.
+  function percentageAtLeast(numerator,denominator,threshold){
+    const m=String(threshold).match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i);
+    requireStat(m,'Invalid percentage threshold.');
+    const frac=m[2]||'',exp=Number(m[3]||0)-frac.length,digits=BigInt(m[1]+frac);
+    return exp>=0?100n*numerator>=denominator*digits*10n**BigInt(exp):100n*numerator*10n**BigInt(-exp)>=denominator*digits;
+  }
+  function ratioBand(numerator,denominator,kind){
+    return bands[kind].find(([min])=>percentageAtLeast(numerator,denominator,min))?.[1]??null;
+  }
+  const ratioPercent=(num,den)=>Number(num*100n)/Number(den);
   function describe(values){
-    const n=values.length,mean=values.reduce((a,b)=>a+b/n,0);
-    const variance=values.reduce((s,v)=>s+(v-mean)**2/n,0);
+    const n=values.length,origin=values[0],offset=values.reduce((a,b)=>a+(b-origin)/n,0),mean=origin+offset;
+    const variance=values.reduce((s,v)=>s+((v-origin)-offset)**2/n,0);
     const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(n/2);
     return {mean,variance,sd:Math.sqrt(variance),median:n%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2,lowest:sorted[0],highest:sorted[n-1],range:sorted[n-1]-sorted[0]};
   }
@@ -574,22 +585,22 @@
     });
     const totals=totalsUnits.map(v=>v/w.scale),total=w.max/w.scale,desc=describe(totals);
     // Divide before multiplying by 100; exact integer score ties use totalsUnits.
-    const pct=totalsUnits.map(v=>v/w.max*100);
-    const passed=pct.filter(x=>x>=passThreshold).length;
-    const proficiency=pct.map(v=>classifyPercent(v,'proficiency'));
+    const denom=BigInt(w.max),sumUnits=totalsUnits.reduce((s,v)=>s+BigInt(v),0n);
+    const pct=totalsUnits.map(v=>ratioPercent(BigInt(v),denom));
+    const passed=totalsUnits.filter(v=>percentageAtLeast(BigInt(v),denom,passThreshold)).length;
+    const proficiency=totalsUnits.map(v=>ratioBand(BigInt(v),denom,'proficiency'));
     const proficiencyCounts=Object.fromEntries(bands.proficiency.map(([,label])=>[label,0]));
     proficiency.forEach(p=>proficiencyCounts[p]++);
-    const active=perItem.filter(i=>i.p!==null),binary=describe(binaryTotals);
+    const active=perItem.filter(i=>i.p!==null),N=BigInt(n),binarySum=binaryTotals.reduce((s,v)=>s+BigInt(v),0n),binarySquares=binaryTotals.reduce((s,v)=>s+BigInt(v)*BigInt(v),0n);
+    const varianceNumerator=N*binarySquares-binarySum*binarySum,binaryVariance=Number(varianceNumerator)/Number(N*N);
     let kr20=null;
-    if(n>1&&active.length>1&&binary.variance>0){
-      const sumPQ=active.reduce((s,i)=>s+i.p*(1-i.p),0);
-      kr20=active.length/(active.length-1)*(1-sumPQ/binary.variance);
-      if(Math.abs(kr20)<1e-12)kr20=0;
-      if(kr20>1&&kr20<1+1e-12)kr20=1;
+    if(n>1&&active.length>1&&varianceNumerator>0n){
+      const sumPQNumerator=active.reduce((s,i)=>s+BigInt(i.correct)*BigInt(n-i.correct),0n),K=BigInt(active.length);
+      kr20=Number(K*(varianceNumerator-sumPQNumerator))/Number((K-1n)*varianceNumerator);
     }
-    const reliability={value:kr20,interpretation:classifyReliability(kr20),negative:kr20!==null&&kr20<0,basis:'Unweighted binary scores',itemCount:active.length,variance:binary.variance,
+    const reliability={value:kr20,interpretation:classifyReliability(kr20),negative:kr20!==null&&kr20<0,basis:'Unweighted binary scores',itemCount:active.length,variance:binaryVariance,
       reason:kr20===null?'Requires at least two examinees, two scored items and nonzero binary-score variance.':kr20<0?'Negative reliability — investigate scoring and item relationships.':null};
-    return {total,...desc,mps:desc.mean/total*100,passed,below:n-passed,threshold:passThreshold,totals,pct,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,kr20,reliability,methodology};
+    return {total,...desc,mean:Number(sumUnits)/n/w.scale,mps:ratioPercent(sumUnits,denom*BigInt(n)),examineeCount:n,passed,below:n-passed,threshold:passThreshold,totals,pct,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,kr20,reliability,methodology};
   }
   // Counts-only path intentionally does not infer learner-level statistics.
   function scoreAggregate(parsed,key,points,threshold,modes,choiceCounts,groupPercent=27){
@@ -616,23 +627,24 @@
       }else{requireStat(Number.isSafeInteger(raw)&&raw>=0&&raw<=n,'Invalid correct count.');correct=raw;}
       return itemBase(j,correct,n,eligible,null,options,choices,{aggregateOnly:true,optionCountsAvailable:optionCounts,unanswered});
     });
-    const total=w.max/w.scale,mean=perItem.reduce((s,i,j)=>s+i.correct/n*(w.units[j]/w.scale),0);
-    return {aggregateOnly:true,optionCountsAvailable:optionCounts,total,mean,mps:mean/total*100,correctPoints:mean*n,possiblePoints:total*n,
+    const total=w.max/w.scale,sumUnits=perItem.reduce((s,i,j)=>s+BigInt(i.correct)*BigInt(w.units[j]),0n),mean=Number(sumUnits)/n/w.scale;
+    return {aggregateOnly:true,optionCountsAvailable:optionCounts,total,mean,mps:ratioPercent(sumUnits,BigInt(w.max)*BigInt(n)),examineeCount:n,correctPoints:Number(sumUnits)/w.scale,possiblePoints:total*n,
       median:null,sd:null,variance:null,lowest:null,highest:null,range:null,passed:null,below:null,threshold,groupPercent,groupSize:0,groupAvailable:false,totals:[],pct:[],proficiency:null,proficiencyCounts:null,perItem,kr20:null,reliability:{value:null,interpretation:null,reason:'Complete learner responses required.'},methodology};
   }
   function competencyMastery(analysis,points,rows,map){
     requireStat(analysis&&Array.isArray(analysis.perItem)&&Array.isArray(rows)&&Array.isArray(map),'Invalid competency mapping.');
     const k=analysis.perItem.length,w=pointUnits(points,k);
     requireStat(map.length<=k,'Competency mapping exceeds item count.');
-    const groups=rows.map((row,i)=>({index:i,id:row.id??null,text:String(row.text??''),itemCount:0,weight:0,earned:0}));
+    const N=BigInt(analysis.examineeCount);requireStat(N>0n,'Invalid competency population.');
+    const groups=rows.map((row,i)=>({index:i,id:row.id??null,text:String(row.text??''),itemCount:0,weight:0,earned:0n}));
     let unmapped=0,excluded=0;
     analysis.perItem.forEach((item,j)=>{
       const idx=map[j];requireStat(idx==null||Number.isInteger(idx)&&idx>=0&&idx<groups.length,'Invalid competency mapping for item '+(j+1)+'.');
       if(item.p===null){excluded++;return;}
       if(idx==null){unmapped++;return;}
-      const g=groups[idx];g.itemCount++;g.weight+=w.units[j];g.earned+=w.units[j]*item.p;
+      const g=groups[idx];g.itemCount++;g.weight+=w.units[j];g.earned+=BigInt(w.units[j])*BigInt(item.correct);
     });
-    return {unmapped,excluded,rows:groups.map(g=>({index:g.index,id:g.id,text:g.text,itemCount:g.itemCount,possiblePointsPerLearner:g.weight/w.scale,mastery:g.weight?g.earned/g.weight*100:null,interpretation:g.weight?classifyPercent(g.earned/g.weight*100,'mastery'):null}))};
+    return {unmapped,excluded,rows:groups.map(g=>({index:g.index,id:g.id,text:g.text,itemCount:g.itemCount,possiblePointsPerLearner:g.weight/w.scale,mastery:g.weight?ratioPercent(g.earned,BigInt(g.weight)*N):null,interpretation:g.weight?ratioBand(g.earned,BigInt(g.weight)*N,'mastery'):null}))};
   }
   return {csvRowKind,parseCSV,extract,extractRows,extractOfficialKeys,score,scoreAggregate,competencyMastery,methodology,bands,classifyDifficulty,classifyDiscrimination,classifyReliability,classifyPercent,correctAnswer,questionNumber,keyToken,responseToken,MAX_BYTES};
 });
