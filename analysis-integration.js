@@ -174,12 +174,13 @@
   if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;return;}
   if(event.data?.type==='IB_TOS_BRIDGE_REQUEST'){
    const {operation,id,requestId}=event.data;
-   if(typeof requestId!=='string'||requestId.length>100||!['list','read','defaults'].includes(operation))return;
+   if(typeof requestId!=='string'||requestId.length>100||!['list','read','defaults','saveDefaults'].includes(operation))return;
    (async()=>{
     let result,ok=true,error='';
     try{
      if(operation==='list')result=window.ItemBloomListAssessments();
       else if(operation==='defaults')result=window.ItemBloomReportDefaults();
+      else if(operation==='saveDefaults'){if(!frame.src.includes('settings=1'))throw Error('Open shared Settings from the main menu.');result=window.ItemBloomSaveReportDefaults(id);}
      else if(typeof id==='string'&&id.length<150)result=await window.ItemBloomReadAssessment(id);
      else throw Error('Invalid TOS assessment ID.');
     }catch(ex){ok=false;error=String(ex?.message||'Unable to read TOS assessment.');}

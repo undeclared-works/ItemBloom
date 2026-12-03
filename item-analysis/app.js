@@ -14,25 +14,19 @@ const percentText=x=>Number.isFinite(x)?decimal(x)+'%':'N/A';
 const HISTORY_LIMIT=100;
 let loadingWorkspace=false, saveTimer=null, saveSerial=Promise.resolve(true), dirtyRevision=0, persistedRevision=0, queuedRevision=0, lastSaveOk=true;
 let workspaceId=null,workspaceBaseline=null,workspaceGeneration=0,conflictBlocked=false;
-const SETTINGS_KEY='itembloom-analysis-defaults-v1';
-function localAnalysisDefaults(){try{const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');return s&&typeof s==='object'&&!Array.isArray(s)?s:{};}catch{return {};}}
+const shared=globalThis.ItemBloomDefaults;
+function localAnalysisDefaults(){try{if(window.parent!==window&&typeof window.parent.ItemBloomReportDefaults==='function')return window.parent.ItemBloomReportDefaults().settings;}catch{}try{return shared.read(shared.readStorage(localStorage,shared.KEY),shared.readStorage(localStorage,shared.LEGACY));}catch{return {};}}
 function numericDefault(v,lo,hi,fallback){return Number.isFinite(v)&&v>=lo&&v<=hi?v:fallback;}
 function reportDefaults(){
  const saved=localAnalysisDefaults(),out={...saved};delete out.threshold;delete out.groupPercent;return out;
 }
-async function initialReportDefaults(){
- let parent={};try{parent=(await requestTOS('defaults'))?.header||{};}catch{}
- const values={region:parent.region||'',division:parent.division||'',school:parent.school||'',town:parent.town||'',schoolYear:parent.sy||''};
- for(const [prefix,name] of [['prepared','teacher'],['checked','checkedBy'],['recommended','recommendedBy'],['approved','approvedBy']]){values[name]=parent[prefix+'Name']||'';values[prefix+'Label']=parent[prefix+'Label']||'';values[prefix+'Role']=parent[prefix+'Role']||'';}
- return {...values,...reportDefaults()};
-}
+async function initialReportDefaults(){const local=reportDefaults();try{const parent=await requestTOS('defaults');if(parent?.settings){const {threshold,groupPercent,...values}=parent.settings;return values;}}catch{}return local;}
 async function imagePNG(source){
  if(!reports.validLogo(source))throw Error('Choose a valid PNG, JPEG or WebP image.');
  return new Promise((resolve,reject)=>{const img=new Image();img.onerror=()=>reject(Error('Logo image could not be decoded.'));img.onload=()=>{try{const scale=Math.min(1,512/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/png');if(!reports.validLogo(data))throw Error('Logo exceeds storage limits.');resolve(data);}catch(e){reject(e);}};img.src=source;});
 }
 function dataURL(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Unable to read logo.'));reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob);});}
-let defaultLogoPromise=null;
-function defaultLogo(){if(!defaultLogoPromise)defaultLogoPromise=fetch('../assets/deped-seal.png').then(r=>{if(!r.ok)throw Error('Default logo is unavailable.');return r.blob();}).then(dataURL).then(imagePNG).catch(e=>{defaultLogoPromise=null;throw e;});return defaultLogoPromise;}
+function defaultLogo(){return shared.defaultLogo;}
 async function resolveReportLogo(snapshot,settings){
  const l=snapshot.linkedAssessment,linked=l&&!l.manual;
  if(linked&&l.reportHeaderVersion===2)return l.logoData?imagePNG(l.logoData):defaultLogo();
@@ -814,7 +808,7 @@ $('applyBulkKey').addEventListener('click',()=>{const raw=$('bulkKeyInput').valu
 async function openReportDialog(){
  if(!state.analysis)return alert('Run Item Analysis first.');
  const requestedAnalysis=state.analysis,requestedGeneration=workspaceGeneration;await restoreLegacyHeader();const defaults=await initialReportDefaults();if(requestedGeneration!==workspaceGeneration||requestedAnalysis!==state.analysis)return;
- const preferences={...defaults,...state.reportSettings};let logo='';try{logo=await resolveReportLogo(currentWorkspaceSnapshot(),preferences);}catch(e){alert('Report logo could not be loaded: '+e.message);return;}if(requestedGeneration!==workspaceGeneration||requestedAnalysis!==state.analysis)return;
+ const preferences={...defaults,...state.reportSettings};let logo='',logoWarning='';try{logo=await resolveReportLogo(currentWorkspaceSnapshot(),preferences);}catch(e){logo=defaultLogo();logoWarning='Custom logo could not be decoded; the bundled DepEd seal is used. Review the logo in Settings.';}if(requestedGeneration!==workspaceGeneration||requestedAnalysis!==state.analysis)return;
  const generation=workspaceGeneration,analysis=state.analysis,snapshot={...currentWorkspaceSnapshot(),reportLearnerSections:selectedSections().map(s=>s.snapshot)},dialog=el('dialog',{class:'ib-report-dialog','aria-label':'Formal assessment reports'}),body=el('div',{class:'dialogbody'}),controls=el('div',{class:'ib-report-controls'}),preview=el('iframe',{title:'Printable report preview',class:'ib-report-preview'}),status=el('p',{class:'notice',role:'status'}),selection=el('div',{class:'ib-report-selection'}),fields=el('details'),meta=reports.metadata(analysis,snapshot,{...preferences,resolvedLogo:logo}),form={},checked={},planArea=el('div',{class:'ib-report-plan'}),planToggle=el('details'),orientation=el('select'),threshold=el('input',{type:'number',min:'0',max:'100',step:'0.1','aria-label':'Intervention planning threshold'}),enrolled=el('input',{type:'number',min:String(analysis.examineeCount),step:'1','aria-label':'Enrolled learners (optional)'}),save=el('button',{type:'button',class:'light'},'Save report settings'),print=el('button',{type:'button',class:'primary'},'Print / Save as PDF'),word=el('button',{type:'button',class:'light'},'Download Word (.docx)'),excel=el('button',{type:'button',class:'light'},'Download Excel (.xlsx)'),close=el('button',{type:'button',class:'light'},'Close'),refresh=el('button',{type:'button',class:'light'},'Refresh preview');
  let bundle=null,plan=reports.interventionPlan(analysis,snapshot,preferences),planEdits={},staleNotice=plan.stale,dirty=true;
  const availability=reports.available(analysis),previous=preferences;
@@ -822,7 +816,7 @@ async function openReportDialog(){
  const mark=()=>{dirty=true;status.textContent='Changes made. Refresh preview, print or export to apply.';};
  for(const id of reports.order){const item=availability[id],tick=el('input',{type:'checkbox'}),line=el('label',{class:'ib-report-option'}),text=el('span',{},reports.titles[id]);tick.disabled=!item.available;tick.checked=item.available&&(Array.isArray(previous.selected)?previous.selected.includes(id):['performance','mastery','items','consolidated','intervention'].includes(id));tick.onchange=mark;checked[id]=tick;line.append(tick,text);if(!item.available)line.append(el('small',{class:'subtle'},item.status+': '+item.reason));selection.append(line);}
  const all=el('button',{type:'button',class:'light'},'Select all available');all.onclick=()=>{for(const tick of Object.values(checked))tick.checked=!tick.disabled;mark();};
- controls.append(el('h3',{},'Choose reports'),selection,all);
+ if(logoWarning)controls.append(el('p',{class:'notice'},logoWarning));controls.append(el('h3',{},'Choose reports'),selection,all);
  controls.append(el('p',{class:'subtle'},'Report heading, school logo, signatories, computation and print layout are managed in Settings. The selected assessment and sections determine report identity.'));
  enrolled.value=previous.enrolled??'';enrolled.oninput=mark;controls.append(label('Enrolled learners (optional, selected scope)',enrolled));
  for(const [value,text] of [['portrait','A4 portrait'],['landscape','A4 landscape']])orientation.append(el('option',{value},text));
@@ -870,7 +864,7 @@ async function openAnalysisSettings(){
  const defaults=localAnalysisDefaults();
  const criterion=input('Criterion-referenced threshold',globalMode?numericDefault(defaults.threshold,0,100,70):state.threshold,'number',{min:'0',max:'100',step:'0.1'}),group=input('Upper / lower group percentage',globalMode?numericDefault(defaults.groupPercent,1,50,27):state.groupPercent,'number',{min:'1',max:'50',step:'0.1'}),intervention=input('Intervention planning threshold',numericDefault(old.interventionThreshold,0,100,75),'number',{min:'0',max:'100',step:'0.1'});
  compute.append(label('Criterion threshold (%)',criterion),label('Upper / lower group (% each)',group),label('Intervention priority threshold (%)',intervention));
- body.append(el('h2',{},globalMode?'Item Analysis — Default settings':'Item Analysis — Assessment settings'),el('p',{class:'subtle'},globalMode?'Defaults apply to new assessments only. Saved assessments retain their own settings.':'Changes apply to this assessment. Connected TOS identity and available header details are inherited. The original TOS is unchanged.'),el('h3',{},'Computation'),compute,el('p',{class:'subtle'},'Recommended upper/lower group fraction: Kelley 27%. Criterion, proficiency and intervention thresholds are distinct. The validated formulas and reference-based interpretation bands are unchanged.'));
+ body.append(el('h2',{},globalMode?'ItemBloom — Assessment and report settings':'Item Analysis — Assessment settings'),el('p',{class:'subtle'},globalMode?'Shared school header, logo, school year and signatories apply to new TOS and Item Analysis records. Computation settings apply to new Item Analysis records. Saved records retain their own settings.':'Changes apply to this assessment. Connected TOS identity and available header details are inherited. The original TOS is unchanged.'),el('h3',{},'Computation'),compute,el('p',{class:'subtle'},'Recommended upper/lower group fraction: Kelley 27%. Criterion, proficiency and intervention thresholds are distinct. The validated formulas and reference-based interpretation bands are unchanged.'));
  const defaultsButton=el('button',{type:'button',class:'light'},'Restore computation defaults');defaultsButton.onclick=()=>{criterion.value='70';group.value='27';intervention.value='75';};body.append(defaultsButton);
  const meta=linked||state.linkedAssessment||{};
  if(!globalMode){
@@ -887,9 +881,9 @@ async function openAnalysisSettings(){
  body.append(el('h3',{},'School header and logo'),grid);
  let logoData=old.logoData||'',logoBusy=false;
  const logo=el('img',{class:'ib-settings-logo',alt:'Current report logo'}),file=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp'}),reset=el('button',{type:'button',class:'light'},'Restore DepEd logo'),logoStatus=el('p',{class:'subtle'});
- function showLogo(){logo.src=linked?.reportHeaderVersion===2?(linked.logoData||'../assets/deped-seal.png'):(linked?.logoData||logoData||'../assets/deped-seal.png');logoStatus.textContent=linked?.reportHeaderVersion===2?'Logo inherited from the connected TOS.':logoData?'Custom logo (local).':'Default DepEd seal.';}
+ function showLogo(){logo.src=linked?.reportHeaderVersion===2?(linked.logoData||defaultLogo()):(linked?.logoData||logoData||defaultLogo());logoStatus.textContent=linked?.reportHeaderVersion===2?'Logo inherited from the connected TOS.':logoData?'Custom logo (local).':'Default DepEd seal.';}
  file.disabled=reset.disabled=linked?.reportHeaderVersion===2;
- file.onchange=async()=>{const selected=file.files?.[0];if(!selected)return;logoBusy=true;save.disabled=true;try{if(selected.size>2000000)throw Error('Select an image under 2 MB.');logoData=await imagePNG(await dataURL(selected));showLogo();status.textContent='';}catch(e){status.textContent=e.message;}finally{logoBusy=false;save.disabled=false;file.value='';}};
+ file.onchange=async()=>{const selected=file.files?.[0];if(!selected)return;logoBusy=true;save.disabled=true;try{if(selected.size>500*1024)throw Error('Select an image under 500 KB.');const candidate=await imagePNG(await dataURL(selected));if(candidate.length>700000)throw Error('Processed logo exceeds the portable size limit; choose a smaller image.');logoData=candidate;showLogo();status.textContent='';}catch(e){status.textContent=e.message;}finally{logoBusy=false;save.disabled=false;file.value='';}};
  reset.onclick=()=>{logoData='';showLogo();};showLogo();body.append(logo,label('Replace logo',file),reset,logoStatus);
  body.append(el('h3',{},'Signatories'));
  for(const [prefix,name,title] of [['prepared','teacher','Prepared by'],['checked','checkedBy','Checked by'],['recommended','recommendedBy','Recommending approval'],['approved','approvedBy','Approved by']]){
@@ -902,7 +896,7 @@ async function openAnalysisSettings(){
   if(generation!==workspaceGeneration)throw Error('The assessment changed. Reopen Settings.');
   const numeric=(node,lo,hi)=>{const n=Number(node.value);if(!node.value.trim()||!Number.isFinite(n)||n<lo||n>hi)throw Error('Enter '+node.getAttribute('aria-label')+' from '+lo+' to '+hi+'.');return n;};
   const t=numeric(criterion,0,100),g=numeric(group,1,50),it=numeric(intervention,0,100),next={...old,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])),orientation:orientation.value,includeNotes:notes.checked,logoData,interventionThreshold:it};
-  if(globalMode){delete next.plan;delete next.selected;delete next.enrolled;localStorage.setItem(SETTINGS_KEY,JSON.stringify({...next,threshold:t,groupPercent:g}));status.textContent='Default settings saved locally.';}
+  if(globalMode){delete next.plan;delete next.selected;delete next.enrolled;save.disabled=true;const values={...next,threshold:t,groupPercent:g};if(window.parent!==window)await requestTOS('saveDefaults',values);else{const prefs=shared.readStorage(localStorage,shared.KEY),legacy=shared.readStorage(localStorage,shared.LEGACY),encoded=JSON.stringify(shared.merge(prefs,legacy,{},values));localStorage.setItem(shared.KEY,encoded);if(localStorage.getItem(shared.KEY)!==encoded)throw Error('Unable to verify saved defaults.');}save.disabled=false;status.textContent='Default settings saved locally for TOS and Item Analysis.';}
   else{const changed=t!==state.threshold||g!==state.groupPercent;state.reportSettings=next;state.threshold=t;state.groupPercent=g;$('passThreshold').value=String(t);$('groupPercent').value=String(g);if(changed){invalidateAnalysis();switchView('import');}scheduleWorkspaceSave();save.disabled=true;const ok=await flushWorkspace();status.textContent=ok?'Settings saved.'+(changed?' Run Item Analysis again to apply the new computation settings.':''):'Save failed. Retry before closing.';save.disabled=false;}
  }catch(e){status.textContent=e.message;save.disabled=false;}};
  body.append(status,save,close);dialog.append(body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
