@@ -711,7 +711,7 @@ function renderStatisticalDetails(a){
  for(const url of a.methodology.references){const p=el('p',{class:'subtle'}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},url);p.append(link);details.append(p);}box.append(details);
 }
 function renderAnalysis(){const a=state.analysis;if(!a)return;$('openReports').disabled=false;
- const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:a.classProficiency,l:'Class proficiency (MPS)'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:decimal(a.kr20),l:'KR-20 (unweighted binary)'}];
+ const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:a.classProficiency,l:'Class proficiency (MPS)'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:Number.isFinite(a.kr20)?a.kr20.toFixed(4):'—',l:'KR-20 (unweighted binary)'}];
  const sum=$('analysisSummary');clear(sum);cards.forEach(c=>{const card=el('div',{class:'metric'});card.append(el('strong',{},c.v),el('small',{},c.l));sum.append(card)});
  $('passCounts').textContent=a.aggregateOnly?'Option/correct counts do not reveal which answers belong to each learner. Individual passing rates and reliability are unavailable.':`${a.passed} reached ${a.threshold}% · ${a.below} below (${decimal(a.passed/a.examineeCount*100)}% passed)`;
  $('passThreshold').disabled=!!a.aggregateOnly;

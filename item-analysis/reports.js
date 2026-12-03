@@ -15,7 +15,7 @@ function itemNums(map,items,index){return items.filter(i=>i.p!==null&&map[i.item
 function table(headers,rows){return {headers,rows};}
 function doc(id,parts,notes=[],legends=[]){return {id,title:titles[id],parts,notes,legends};}
 function section(title,table,paragraphs=[]){return {title,table,paragraphs};}
-function cellKind(header,row,j){const h=String(header||''),k=j===1?String(row[0]||''):'';
+function cellKind(header,row,j){const h=String(header||''),k=j===1&&h==='Result'?String(row[0]||''):'';
  if(h==='pᵢqᵢ'||['∑pᵢqᵢ','Binary-score population variance (σ²)'].includes(k))return 'six';
  if(['DL','Di','Corrected r_pb','Option Di','pᵢ','qᵢ'].includes(h)||k==='KR-20')return 'four';
  if(['Upper correct','Lower correct'].includes(h))return 'effective';
@@ -79,7 +79,7 @@ function interventionPlan(a,snapshot,settings={}){
  return {key,threshold,rows,stale:!!settings.plan&&settings.plan.key!==key};
 }
 function reviewEvidence(i){
- return [i.d!==null?'Di '+fmt(i.d)+' — '+i.discrimination:'',i.pointBiserial!=null?'Corrected r_pb '+i.pointBiserial.toFixed(4):'',...(i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight'))].filter(Boolean).join('; ');
+ return [i.d!==null?'Di '+i.d.toFixed(4)+' — '+i.discrimination:'',i.pointBiserial!=null?'Corrected r_pb '+i.pointBiserial.toFixed(4):'',...(i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight'))].filter(Boolean).join('; ');
 }
 function build(a,snapshot,settings={},selected=order){
  if(!a||!Array.isArray(a.perItem)||!finite(a.mps)||!finite(a.mean)||!a.methodology)throw Error('Run a valid analysis first.');
@@ -90,7 +90,6 @@ function build(a,snapshot,settings={},selected=order){
  const interpretation=a.methodology.interpretation,dlNote='Difficulty (DL = correct ÷ examinees): '+interpretation.difficulty+' '+interpretation.reference;
  const diNote='Signed discrimination (Di = upper-group correct proportion − lower-group correct proportion): '+interpretation.discrimination+' Negative values require investigation. Nominal group '+a.groupPercent+'% = '+a.nominalGroupSize+'; actual effective group size '+a.groupSize+' per tail. Boundary ties share fractional membership. '+interpretation.reference;
  const masteryNote='Weighted mastery = earned mapped points ÷ possible mapped points × 100. '+interpretation.mastery+' Response percentage = sum of correct responses ÷ (mapped scored items × examinees) × 100. Proficiency of response percentage: '+interpretation.proficiency+' '+interpretation.reference;
- const proficiencyNote='Proficiency: '+interpretation.proficiency+' '+interpretation.reference+' The criterion threshold is separate.';
  const add=r=>{if(selected.includes(r.id)&&avail[r.id].available)reports.push(r);};
  const proficiencyBasis=['isabela-bea','deped-bea'].includes(a.profile?.preset)?'DepEd BEA national assessment proficiency scale (2025), adapted for classroom use':a.profile?.preset==='custom'?'Teacher-defined custom proficiency bands':'2026–2027 Item Analysis HTML (historical preset)';
  const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',a.mps],['Class proficiency (MPS)',a.classProficiency]];
@@ -99,13 +98,13 @@ function build(a,snapshot,settings={},selected=order){
  if(full&&finite(a.passed))metrics.push(['Criterion threshold',a.threshold],['Meeting criterion',a.passed],['Below criterion',a.below],['Percentage meeting criterion',a.passed/a.examineeCount*100]);
  const performance=[section('Class statistics',table(['Measure','Result'],metrics))];
  if(full&&a.proficiencyCounts)performance.push(section('Learner proficiency',table(['Level','Learners','Percentage'],Object.entries(a.proficiencyCounts).map(([k,v])=>[k,v,v/a.examineeCount*100]))));
- add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS; learner levels use individual scores. '+interpretation.proficiency,'Criterion threshold is separate from proficiency. '+proficiencyBasis+'.',...notesSmall]));
+ add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS'+(full?'; learner levels use individual scores.':'.')+' '+interpretation.proficiency,(full?'Criterion threshold is separate from proficiency. ':'')+proficiencyBasis+'.',...notesSmall]));
  const cm=a.competencyMastery;
  if(avail.mastery.available){
   const all=rankMastery(cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index));const distribution=Object.entries(all.reduce((m,c)=>(m[c.interpretation]=(m[c.interpretation]||0)+1,m),{}));
   add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Rank','Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.rank,c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,c.responsePercentage,c.responseProficiency,c.mastery,c.interpretation])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'; unmapped: '+cm.unmapped+'; excluded zero-weight items: '+cm.excluded+'. Competencies without scored mapped items: '+(cm.rows.length-all.length)+'. Rank 1 = lowest observed weighted mastery; ties share rank.','Mastery distribution (assessed competencies): '+distribution.map(([k,v])=>k+': '+v).join('; ')+'.'])],[masteryNote],['Weighted mastery: '+interpretation.mastery,'Response proficiency: '+interpretation.proficiency,'Response percentage counts correct responses equally; weighted mastery uses assigned points. '+proficiencyBasis+'.',...notesSmall]));
  }
- const combined=a.profile?.preset==='isabela-bea',pb=combined&&scored.some(i=>i.pointBiserial!=null),stat=x=>finite(x)?Number(x.toFixed(4)):null;
+ const combined=a.profile?.preset==='isabela-bea',pb=combined&&scored.some(i=>i.pointBiserial!=null);
  const hasActions=scored.some(i=>i.action!=='More data needed'),ih=['Item',...(hasMapping?['Competency']:[]),'Correct','DL','Difficulty',...(combined?['BEA DL band']:[]),...(di?['Upper correct','Lower correct','Di','Discrimination',...(['isabela-bea','deped-bea'].includes(a.profile?.preset)?['BEA Di band']:[])]:[]),...(pb?['Corrected r_pb']:[]),...(combined&&di?['SDO matrix']:[]),...(hasActions?['Suggested action']:[])];
  const ir=scored.map(i=>[i.item,...(hasMapping?[rows[map[i.item-1]]?.text||'']:[]),i.correct,i.p,i.difficulty,...(combined?[i.beaDifficultyBand]:[]),...(di?[i.upperCorrect,i.lowerCorrect,i.d,i.discrimination||'',...(['isabela-bea','deped-bea'].includes(a.profile?.preset)?[i.beaDiscriminationBand||'']:[])]:[]),...(pb?[i.pointBiserial]:[]),...(combined&&di?[i.indexDecision||'']:[]),...(hasActions?[i.action==='More data needed'?'':i.action]:[])]);
  add(doc('items',[section('Scored items',table(ih,ir),['Recommendations are advisory; teacher confirms final item decisions.',...(di?['Nominal upper/lower group: '+a.groupPercent+'% ('+a.nominalGroupSize+') · '+(a.groupSizeOverride!=null?'Adjusted':'Effective')+' group size per tail: '+a.groupSize+'.']:[])])],[dlNote,...(di?[diNote]:[])],['DL: '+interpretation.difficulty,...(di?['Di: '+interpretation.discrimination,'Upper/lower counts use effective membership; ties may be fractional. Negative Di requires investigation.']:[]),...(combined&&di?['SDO Isabela Session 3 Slide 21 matrix is advisory; negative indices and small samples require review. BEA bands are reporting categories.']:[]),...(pb?['Corrected r_pb uses the unweighted binary rest score; Di cutoffs do not apply.']:[]),...notesSmall]));
@@ -132,7 +131,7 @@ function build(a,snapshot,settings={},selected=order){
  }
  if(avail.intervention.available){
   const parts=plan.rows.length?[section('Priority competencies and proposed instructional actions',table(['Learning competency / baseline','Items','Suggested strategy and activity','Target group','Timeline / responsible','Success indicator'],plan.rows.map(r=>[r.competency+'\n'+pct(r.mastery)+' · '+r.interpretation,r.items,r.strategy+'\n'+r.activity,r.target,r.timeline+'\n'+r.responsible,r.success])))]:[section('Intervention priorities',null,['No mapped competency fell below the selected '+plan.threshold+'% planning threshold. Maintain instruction and monitor learning.'])];
-  add(doc('intervention',parts,['Planning threshold: '+plan.threshold+'% (editable; separate from learner proficiency and class criterion). Proposed activities require teacher review and follow-up evidence. Priority competencies are class-level findings. Any computed target-group count refers only to scores below the planning threshold on mapped items, not a diagnosis of individual learners.',masteryNote],['Planning threshold: '+plan.threshold+'%; weighted mastery: '+interpretation.mastery,'Proposed interventions require teacher review; results do not establish individual diagnosis.',...notesSmall]));
+  add(doc('intervention',parts,['The planning threshold is editable and separate from the class criterion. Target-group counts, if available, refer to scores on mapped items, not diagnosed learning difficulties.',masteryNote],['Planning threshold: '+plan.threshold+'%; weighted mastery: '+interpretation.mastery,'Proposed interventions require teacher review; results do not establish individual diagnosis.',...notesSmall]));
  }
  return {version:'1.0.0',meta,reports,plan,availability:avail};
 }
