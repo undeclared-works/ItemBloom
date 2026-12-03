@@ -59,4 +59,16 @@ test('GADGET competency comparison uses exact legacy thresholds and explicit exc
  const z={...analysis,profile:{preset:'isabela-bea'},competencyMastery:{...analysis.competencyMastery,rows}};
  const v=r.competencyDistribution(z,true);eq(v.assessed,3);eq(v.unassessed,1);eq(v.legacyOmitted,1);eq(v.legacyClassified,2);eq(v.rows.at(-1),['Total classified',3,100,2,100]);eq(v.rows.find(x=>x[0]==='Very Low Mastery'),['Very Low Mastery',0,0,1,50]);eq(v.rows.find(x=>x[0]==='Average Mastery'),['Average Mastery',0,0,1,50]);eq(v.rows.find(x=>x[0]==='Absolutely No Mastery'),['Absolutely No Mastery',1,100/3,0,0]);
  const off=r.build(analysis,s,{},['mastery']),on=r.build(analysis,s,{legacyCompetencyComparison:true},['mastery']);ok(!r.html(off).includes('Legacy GADGET count'));ok(r.html(on).includes('Legacy GADGET count'));ok(r.html(on).includes('for_CLASS_SUMMARY!C17:Q17'));eq(off.meta.methodologyVersion,on.meta.methodologyVersion);ok(unzip(o.docx(on))['word/document.xml'].includes('Legacy GADGET count'));ok(unzip(o.xlsx(on))['xl/worksheets/sheet1.xml'].includes('Legacy GADGET count'));});
+test('Seven BEA mastery rows always appear, regardless of active preset or legacy comparison',()=>{
+ const {analysis,s}=fixture('aggregate'),expected=['Mastered','Closely Approximating Mastery','Moving Towards Mastery','Average Mastery','Low Mastery','Very Low Mastery','Absolutely No Mastery','Total classified'];
+ for(const preset of ['isabela-bea','deped-bea','gadget-supplied','legacy-v1','custom']){
+  const profile=p.profiles.normalize({preset,...(preset==='custom'?{cutoffs:{difficulty:[10,25,76,91],discrimination:[.11,.2,.3,.4],mastery:[35,50,75,90],proficiency:[75,80,85,90]}}:{})}),state={...s,statisticalProfile:profile},actual=a.evaluate(p,state,[{id:'s',name:'Sapphire',snapshot:state}]),before=JSON.stringify(actual);
+  for(const compare of [false,true]){
+   const bundle=r.build(actual,state,{legacyCompetencyComparison:compare},['mastery']),report=bundle.reports[0],summary=report.parts[1].table;
+   eq(summary.rows.map(row=>row[0]),expected);eq(summary.rows.at(-1).slice(0,3),['Total classified',2,100]);eq(summary.rows.slice(0,-1).reduce((sum,row)=>sum+row[1],0),2);
+   eq(summary.rows.find(row=>row[0]==='Moving Towards Mastery')[1],1);eq(summary.rows.find(row=>row[0]==='Average Mastery')[1],1);eq(report.parts[0].table.rows.map(row=>row.at(-1)),['Average Mastery','Moving Towards Mastery']);eq(summary.headers.length,compare?5:3);ok(r.html(bundle).includes('Absolutely No Mastery'));ok(unzip(o.docx(bundle))['word/document.xml'].includes('Absolutely No Mastery'));ok(unzip(o.xlsx(bundle))['xl/worksheets/sheet1.xml'].includes('Absolutely No Mastery'));eq(JSON.stringify(actual),before);
+  }
+ }
+ const pool=a.evaluate(p,s,[{id:'s',name:'Sapphire',snapshot:s},{id:'t',name:'Emerald',snapshot:s}]);const pooled=r.build(pool,s,{},['consolidated']).reports[0].parts.at(-1).table;eq(pooled.rows.map(row=>row[0]),expected);
+});
 console.log('Formal report acceptance: '+count+' scenarios, '+checks+' assertions passed.');
