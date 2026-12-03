@@ -86,7 +86,7 @@ function makeSection(parser,base,data,{id,name,previous=null,adoptRules=false}){
  const prior=previous?.snapshot;
  const profile=prior&&!adoptRules?rules(prior):r;
  const d=clone(data);validateSectionDraft(parser,d,profile.choiceCount);
- const snapshot={data:d,key:clone(profile.key),originalKey:clone(prior?.originalKey||d.answerKey),points:[...profile.points],modes:[...profile.modes],choiceCount:profile.choiceCount,threshold:base.threshold,groupPercent:base.groupPercent,linkedAssessment:clone((prior&&!adoptRules?prior.linkedAssessment:base.linkedAssessment)||null),competencyMap:clone((prior&&!adoptRules?prior.competencyMap:base.competencyMap)||[]),bloomMap:clone((prior&&!adoptRules?prior.bloomMap:base.bloomMap)||[]),paper:clone(prior?.paper||null),manualMode:d.entryMode==='full'?'full':null,sectionsText:name,edits:clone(prior?.edits||[]),statisticalMethodologyVersion:parser.methodology.version,view:'import'};
+ const snapshot={data:d,key:clone(profile.key),originalKey:clone(prior?.originalKey||d.answerKey),points:[...profile.points],modes:[...profile.modes],choiceCount:profile.choiceCount,threshold:base.threshold,groupPercent:base.groupPercent,linkedAssessment:clone((prior&&!adoptRules?prior.linkedAssessment:base.linkedAssessment)||null),competencyMap:clone((prior&&!adoptRules?prior.competencyMap:base.competencyMap)||[]),bloomMap:clone((prior&&!adoptRules?prior.bloomMap:base.bloomMap)||[]),paper:clone(prior?.paper||null),manualMode:d.entryMode==='full'?'full':null,sectionsText:name,edits:clone(prior?.edits||[]),statisticalMethodologyVersion:parser.methodology.version,statisticalProfile:clone(base.statisticalProfile||{preset:'gadget-supplied'}),groupSizeOverride:null,view:'import'};
  if(prior&&mode(d)==='full'){const originals=new Map(prior.data.learners.map(l=>[l.id,l]));for(const l of d.learners){const old=originals.get(l.id);if(old)for(let j=0;j<r.n;j++)if(old.answers[j]!==l.answers[j])snapshot.edits.push({learner:l.id,item:j+1,from:old.answers[j],to:l.answers[j]});}}
  // Keep the exact source answer key intact. Adopting shared rules is an explicit
  // teacher action; correct-count records must be reverified against those rules.
@@ -101,25 +101,25 @@ function evaluate(parser,base,sections){
  for(const section of sections){const s=section.snapshot;check(typeof section.id==='string'&&!ids.has(section.id),'Duplicate section record.');ids.add(section.id);const name=String(section.name||'').trim().toLocaleLowerCase();check(name&&!names.has(name),'Duplicate section name.');names.add(name);compatible(base,s);const b=rules(s);if(section.managed)check(JSON.stringify(r.key)===JSON.stringify(b.key),'Shared key changed for '+section.name+'. Open Edit and explicitly reverify this section against the current scoring rules.');
   for(let j=0;j<n;j++)if(r.points[j]>0&&b.key[j].length){check(!key[j].length||JSON.stringify(key[j])===JSON.stringify(b.key[j]),'Incompatible answer key at item '+(j+1)+'.');key[j]=b.key[j];}
  }
- const choices=Array(n).fill(r.choiceCount);
+ const choices=Array(n).fill(r.choiceCount),profile=base.statisticalProfile||{preset:'gadget-supplied'},adjustment=base.groupSizeOverride??null;
  for(const section of sections){
   const d=section.snapshot.data,m=mode(d);population+=d.examineeCount;
   check(integer(population,1,20000),'Combined examinee limit exceeded.');
   allFull&&=m==='full';allOptions&&=m==='options';allHaveOptions&&=m!=='correct';
   if(m!=='correct')for(let j=0;j<n;j++)check(!r.points[j]||section.snapshot.key[j]?.length,'Section '+section.name+' has a missing answer key at item '+(j+1)+'.');
-  const a=m==='full'?parser.score(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent):parser.scoreAggregate(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+  const a=m==='full'?parser.score(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,groupSizeOverride:sections.length===1?adjustment:null}):parser.scoreAggregate(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile});
   analyses.push({id:section.id,name:section.name,mode:m,analysis:a});
   if(m==='full')for(const l of d.learners)learners.push({...l,id:section.id+':'+l.id});
  }
  let result;
  if(sections.length===1)result=analyses[0].analysis;
- else if(allFull)result=parser.score({itemCount:n,examineeCount:population,invalidCells:0,learners},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+ else if(allFull)result=parser.score({itemCount:n,examineeCount:population,invalidCells:0,learners},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,groupSizeOverride:adjustment});
  else if(allOptions){
   const optionCounts=Array.from({length:n},(_,j)=>{const counts={};for(const section of sections)for(const [o,v] of Object.entries(section.snapshot.data.optionCounts[j]))counts[o]=(counts[o]||0)+Number(v||0);return counts;});
-  result=parser.scoreAggregate({entryMode:'option-counts',itemCount:n,examineeCount:population,optionCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+  result=parser.scoreAggregate({entryMode:'option-counts',itemCount:n,examineeCount:population,optionCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile});
  }else{
   const correctCounts=Array.from({length:n},(_,j)=>analyses.reduce((sum,s)=>sum+s.analysis.perItem[j].correct,0));
-  result=parser.scoreAggregate({entryMode:'aggregate',itemCount:n,examineeCount:population,correctCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+  result=parser.scoreAggregate({entryMode:'aggregate',itemCount:n,examineeCount:population,correctCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile});
   if(allHaveOptions){
    check(Array.from({length:n},(_,j)=>analyses.every(s=>JSON.stringify(s.analysis.perItem[j].options.map(o=>o.option))===JSON.stringify(analyses[0].analysis.perItem[j].options.map(o=>o.option)))).every(Boolean),'Section option domains differ; verify response formats before consolidation.');
    result.optionCountsAvailable=true;
