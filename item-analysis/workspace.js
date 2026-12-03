@@ -28,7 +28,7 @@
       const exists=!!(a||b),current=a&&b?guard.fingerprint({metadata:a,snapshot:b.snapshot}):null;
       if((expected===null&&exists)||(expected!==null&&(!a||!b||current!==expected))){
        const id='ib-recovery-'+crypto.randomUUID(),recoveryMeta={...metadata,id,filename:(metadata.filename||'Analysis')+' (Recovery)'};
-       t.objectStore('metadata').add(recoveryMeta);t.objectStore('data').add({id,snapshot});
+       t.objectStore('metadata').add(recoveryMeta);t.objectStore('data').add({id,snapshot:{...snapshot,scopeIds:snapshot.scopeIds?.map(x=>x===metadata.id?id:x)}});
        error=guard.conflict('A newer workspace exists. Your edits were saved in a recovery copy.');error.recoveryId=id;
       }else{
        t.objectStore('metadata').put(metadata);t.objectStore('data').put({id:metadata.id,snapshot});

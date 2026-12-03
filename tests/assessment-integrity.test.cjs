@@ -12,8 +12,8 @@ test('main JavaScript parses; branding and PWA identity are consistent',()=>{
  assert.ok(!/cloudflare/i.test(html));
  assert.match(html,/v1\.0\.0-beta\.11/);
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest')));
- assert.equal(manifest.id,'./');assert.equal(manifest.scope,'./');assert.match(manifest.name,/Beta 12 Dev/);
- assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/beta12/);
+ assert.equal(manifest.id,'./');assert.equal(manifest.scope,'./');assert.match(manifest.name,/Beta 13 Dev/);
+ assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/beta13/);
 });
 test('browser assessment lifecycle with simulated local files',async t=>{
  const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'};

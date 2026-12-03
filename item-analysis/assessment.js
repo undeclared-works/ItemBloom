@@ -53,7 +53,7 @@ function mode(d){return d.entryMode==='aggregate'?'correct':d.entryMode==='optio
 function evaluate(parser,base,sections){
  check(Array.isArray(sections)&&sections.length>0,'Select at least one section.');
  const r=rules(base),n=r.n,ids=new Set(),names=new Set(),learners=[],analyses=[],key=r.key.map(k=>[...k]);
- let population=0,allFull=true,allOptions=true;
+ let population=0,allFull=true,allOptions=true,allHaveOptions=true;
  // Resolve keys before scoring; counts-only inputs do not invent keys.
  for(const section of sections){const s=section.snapshot;check(typeof section.id==='string'&&!ids.has(section.id),'Duplicate section record.');ids.add(section.id);const name=String(section.name||'').trim().toLocaleLowerCase();check(name&&!names.has(name),'Duplicate section name.');names.add(name);compatible(base,s);const b=rules(s);
   for(let j=0;j<n;j++)if(r.points[j]>0&&b.key[j].length){check(!key[j].length||JSON.stringify(key[j])===JSON.stringify(b.key[j]),'Incompatible answer key at item '+(j+1)+'.');key[j]=b.key[j];}
@@ -62,7 +62,8 @@ function evaluate(parser,base,sections){
  for(const section of sections){
   const d=section.snapshot.data,m=mode(d);population+=d.examineeCount;
   check(integer(population,1,20000),'Combined examinee limit exceeded.');
-  allFull&&=m==='full';allOptions&&=m==='options';
+  allFull&&=m==='full';allOptions&&=m==='options';allHaveOptions&&=m!=='correct';
+  if(m!=='correct')for(let j=0;j<n;j++)check(!r.points[j]||section.snapshot.key[j]?.length,'Section '+section.name+' has a missing answer key at item '+(j+1)+'.');
   const a=m==='full'?parser.score(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent):parser.scoreAggregate(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent);
   analyses.push({id:section.id,name:section.name,mode:m,analysis:a});
   if(m==='full')for(const l of d.learners)learners.push({...l,id:section.id+':'+l.id});
@@ -76,6 +77,17 @@ function evaluate(parser,base,sections){
  }else{
   const correctCounts=Array.from({length:n},(_,j)=>analyses.reduce((sum,s)=>sum+s.analysis.perItem[j].correct,0));
   result=parser.scoreAggregate({entryMode:'aggregate',itemCount:n,examineeCount:population,correctCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+  if(allHaveOptions){
+   check(Array.from({length:n},(_,j)=>analyses.every(s=>JSON.stringify(s.analysis.perItem[j].options.map(o=>o.option))===JSON.stringify(analyses[0].analysis.perItem[j].options.map(o=>o.option)))).every(Boolean),'Section option domains differ; verify response formats before consolidation.');
+   result.optionCountsAvailable=true;
+   for(const [j,item] of result.perItem.entries()){
+    item.options=analyses[0].analysis.perItem[j].options.map(o=>{const count=analyses.reduce((sum,s)=>sum+s.analysis.perItem[j].options.find(x=>x.option===o.option).count,0),flags=[];
+     if(!o.accepted){if(!count)flags.push('Unselected');else if(count/population<.05)flags.push('Below 5%');}
+     return {option:o.option,accepted:o.accepted,count,frequency:count/population*100,d:null,upperCount:null,lowerCount:null,upperFrequency:null,lowerFrequency:null,flags};});
+    item.choices=Object.fromEntries(item.options.map(o=>[o.option,o.count]));item.optionCountsAvailable=true;item.selectionCountsOnly=true;
+    if(item.options.some(o=>o.flags.length)){item.flags.push('Review distractors');item.action='Review';item.reason=item.flags.join('; ')+'. Teacher review required.';}
+   }
+  }
  }
  const rows=base.linkedAssessment?.rows||[],map=base.competencyMap||[];
  if(rows.length)result.competencyMastery=parser.competencyMastery(result,r.points,rows,map);
