@@ -95,7 +95,7 @@
   if(overlay)return;
   previousFocus=document.activeElement;
   makeOverlay();
-  const qs=mode.startsWith('record=')?'?'+mode:'?create=1';
+  const qs=mode.startsWith('record=')||mode==='settings=1'?'?'+mode:'?create=1';
   frame.src='./item-analysis/index.html'+qs;
   document.body.style.overflow='hidden';closeButton.focus();
  }

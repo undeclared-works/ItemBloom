@@ -28,5 +28,5 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: google-chrome --version || npx playwright install --with-deps chromium
       - run: node --test tests/section-workflow-browser.test.cjs tests/report-workflow-browser.test.cjs
-      - run: python -m pip install openpyxl python-docx
+      - run: python -m pip install openpyxl python-docx pillow pypdf
       - run: python tests/validate-office-reports.py
