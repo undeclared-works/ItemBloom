@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
 const previous='03accecadd1fc95e23e644af33bd363cff1b4943';
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'};
 const suffix='.ibassessment.json',matrix=[[4,2,2,1,1,0],[4,2,2,1,0,1]];
-test('beta.11 to beta.13 development upgrade, offline OPFS, and cross-tab save conflict',{timeout:120000},async t=>{
+test('beta.11 to beta.14 development upgrade, offline OPFS, and cross-tab save conflict',{timeout:120000},async t=>{
  let release='old';
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname.replace(/^\/ItemBloom\/?/,'')||'index.html';
@@ -44,7 +44,7 @@ test('beta.11 to beta.13 development upgrade, offline OPFS, and cross-tab save c
  assert.match(await page.title(),/beta\.11/);
  assert.equal(await page.evaluate(()=>state.grade),'GRADE 8');
  await page.locator('#homeNav').click();
- await page.waitForFunction(()=>document.title.includes('beta.13-dev'),null,{timeout:45000});
+ await page.waitForFunction(()=>document.title.includes('beta.14-dev'),null,{timeout:45000});
  await page.waitForFunction(()=>savedLocations.has('atest-native-grade8'));
  assert.equal(await page.evaluate(()=>localStorage.getItem(PREF_STORE)&&JSON.parse(localStorage.getItem(PREF_STORE)).header.school),'Test school');
  assert.equal(await page.evaluate(()=>cachedDrafts['atest-old-recovery'].section),'Original recovery');

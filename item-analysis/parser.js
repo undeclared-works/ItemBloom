@@ -646,5 +646,19 @@
     });
     return {unmapped,excluded,rows:groups.map(g=>({index:g.index,id:g.id,text:g.text,itemCount:g.itemCount,possiblePointsPerLearner:g.weight/w.scale,mastery:g.weight?ratioPercent(g.earned,BigInt(g.weight)*N):null,interpretation:g.weight?ratioBand(g.earned,BigInt(g.weight)*N,'mastery'):null}))};
   }
-  return {csvRowKind,parseCSV,extract,extractRows,extractOfficialKeys,score,scoreAggregate,competencyMastery,methodology,bands,classifyDifficulty,classifyDiscrimination,classifyReliability,classifyPercent,correctAnswer,questionNumber,keyToken,responseToken,MAX_BYTES};
+  // Per-competency learner evidence is only computed for complete individual data.
+  // Exact weighted criterion comparison reuses the approved statistical engine.
+  function learnerCompetencyEvidence(parsed,key,points,modes,choiceCounts,rows,map,threshold){
+    const [k,n]=population(parsed,true);validateSettings(threshold,27);
+    const w=pointUnits(points,k),{keys,m}=validateRules(key,modes,choiceCounts,k,w.units);
+    requireStat(!parsed.invalidCells&&Array.isArray(rows)&&Array.isArray(map)&&map.length<=k,'Invalid learner competency evidence.');
+    const groups=rows.map(()=>({items:[],possible:0n,below:0}));
+    for(let j=0;j<k;j++){const i=map[j];requireStat(i==null||Number.isInteger(i)&&i>=0&&i<groups.length,'Invalid competency mapping.');if(i!=null&&w.units[j]){groups[i].items.push(j);groups[i].possible+=BigInt(w.units[j]);}}
+    for(const l of parsed.learners){
+      requireStat(Array.isArray(l.answers)&&l.answers.length===k,'Incomplete learner response row.');
+      for(const g of groups){if(!g.possible)continue;let earned=0n;for(const j of g.items){const t=responseToken(l.answers[j]);requireStat(t.valid,'Invalid learner response.');if(correctAnswer(t.value,keys[j],m[j]))earned+=BigInt(w.units[j]);}if(!percentageAtLeast(earned,g.possible,threshold))g.below++;}
+    }
+    return groups.map(g=>g.possible?{below:g.below,examinees:n}:null);
+  }
+  return {csvRowKind,parseCSV,extract,extractRows,extractOfficialKeys,score,scoreAggregate,competencyMastery,learnerCompetencyEvidence,methodology,bands,classifyDifficulty,classifyDiscrimination,classifyReliability,classifyPercent,correctAnswer,questionNumber,keyToken,responseToken,MAX_BYTES};
 });

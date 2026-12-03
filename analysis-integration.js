@@ -1,4 +1,4 @@
-/* ItemBloom v1.0.0-beta.13-dev: embeds the offline Item Analysis module in the existing TOS app.
+/* ItemBloom v1.0.0-beta.14-dev: embeds the offline Item Analysis module in the existing TOS app.
    Existing extraction records and their IndexedDB schema remain untouched. */
 'use strict';
 (()=>{
@@ -95,7 +95,7 @@
   if(overlay)return;
   previousFocus=document.activeElement;
   makeOverlay();
-  const qs=mode.startsWith('record=')?'?'+mode:'?create=1';
+  const qs=mode.startsWith('record=')||mode==='settings=1'?'?'+mode:'?create=1';
   frame.src='./item-analysis/index.html'+qs;
   document.body.style.overflow='hidden';closeButton.focus();
  }
@@ -168,16 +168,19 @@
  });
  // Capture to replace only the old extraction window action; existing saved extraction views are preserved.
  upload.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();open();},true);
+ document.getElementById('homeAnalysisSettings')?.addEventListener('click',()=>open('settings=1'));
  window.addEventListener('message',event=>{
   if(!overlay||event.source!==frame?.contentWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin))return;
   if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;return;}
   if(event.data?.type==='IB_TOS_BRIDGE_REQUEST'){
    const {operation,id,requestId}=event.data;
-   if(typeof requestId!=='string'||requestId.length>100||!['list','read'].includes(operation))return;
+   if(typeof requestId!=='string'||requestId.length>100||!['list','read','defaults','saveDefaults'].includes(operation))return;
    (async()=>{
     let result,ok=true,error='';
     try{
      if(operation==='list')result=window.ItemBloomListAssessments();
+      else if(operation==='defaults')result=window.ItemBloomReportDefaults();
+      else if(operation==='saveDefaults'){if(!frame.src.includes('settings=1'))throw Error('Open shared Settings from the main menu.');result=window.ItemBloomSaveReportDefaults(id);}
      else if(typeof id==='string'&&id.length<150)result=await window.ItemBloomReadAssessment(id);
      else throw Error('Invalid TOS assessment ID.');
     }catch(ex){ok=false;error=String(ex?.message||'Unable to read TOS assessment.');}

@@ -1,0 +1,32 @@
+name: Beta 14 formal reporting
+on:
+  push:
+    branches: [beta14-formal-reporting]
+  pull_request:
+    paths:
+      - 'item-analysis/**'
+      - 'tests/**'
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/statistical-engine.test.cjs tests/unified-assessment.test.cjs tests/formal-reports.test.cjs tests/shared-defaults.test.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: google-chrome --version || npx playwright install --with-deps chromium
+      - run: node --test tests/section-workflow-browser.test.cjs tests/report-workflow-browser.test.cjs
+      - run: python -m pip install openpyxl python-docx pillow pypdf
+      - run: python tests/validate-office-reports.py
