@@ -875,7 +875,7 @@ async function openAnalysisSettings(){
   body.append(el('p',{class:'subtle'},'Section(s): '+sectionRecords().map(s=>s.name).join(' + ')+'. Edit the primary or additional section names in Results.'));
  }
  for(const [k,n] of [['region','Region'],['division','Schools division'],['district','District'],['school','School'],['town','Municipality / location']]){
-  const v=input(n,inherited[k]);if(linked?.header?.[k])v.readOnly=true;fields[k]=v;grid.append(label(n,v));
+  const v=input(n,inherited[k]);if(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(linked.header||{},k)||linked?.header?.[k])v.readOnly=true;fields[k]=v;grid.append(label(n,v));
  }
  if(globalMode){const v=input('School year',old.schoolYear);fields.schoolYear=v;grid.append(label('School year',v));}
  body.append(el('h3',{},'School header and logo'),grid);
@@ -887,13 +887,13 @@ async function openAnalysisSettings(){
  reset.onclick=()=>{logoData='';showLogo();};showLogo();body.append(logo,label('Replace logo',file),reset,logoStatus);
  body.append(el('h3',{},'Signatories'));
  for(const [prefix,name,title] of [['prepared','teacher','Prepared by'],['checked','checkedBy','Checked by'],['recommended','recommendedBy','Recommending approval'],['approved','approvedBy','Approved by']]){
-  const card=el('div',{class:'ib-settings-signature'});card.append(el('strong',{},title));for(const [k,n] of [[prefix+'Label','Label'],[name,'Name'],[prefix+'Role','Position']]){const v=input(title+' — '+n,inherited[k]);if(linked?.header?.[prefix+'Name'])v.readOnly=true;fields[k]=v;card.append(label(n,v));}signs.append(card);
+  const card=el('div',{class:'ib-settings-signature'});card.append(el('strong',{},title));for(const [k,n] of [[prefix+'Label','Label'],[name,'Name'],[prefix+'Role','Position']]){const v=input(title+' — '+n,inherited[k]);if(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(linked.header||{},prefix+'Name')||linked?.header?.[prefix+'Name'])v.readOnly=true;fields[k]=v;card.append(label(n,v));}signs.append(card);
  }
  body.append(signs,el('h3',{},'Report output'));
  const orientation=el('select',{'aria-label':'Paper orientation'});for(const [v,t] of [['portrait','A4 portrait'],['landscape','A4 landscape']])orientation.append(el('option',{value:v},t));orientation.value=old.orientation||'landscape';const notes=el('input',{type:'checkbox','aria-label':'Include formulas and interpretation notes'});notes.checked=old.includeNotes===true;
  out.append(label('Paper orientation',orientation),label('Include formulas and interpretation notes',notes));body.append(out,el('p',{class:'subtle'},'Browser page headings, URL, date and page footers are not part of the report. Official school header and logo remain. If necessary turn off Headers and footers in the print dialog.'));
  close.onclick=()=>dialog.close();save.onclick=async()=>{if(logoBusy)return;try{
-  if(generation!==workspaceGeneration)throw Error('The assessment changed. Reopen Settings.');
+  if(generation!==workspaceGeneration)throw Error('The assessment changed. Reopen Settings.');if(globalMode&&fields.schoolYear?.value.trim()&&!/^\d{4}-\d{4}$/.test(fields.schoolYear.value.trim()))throw Error('Use YYYY-YYYY for the school year.');
   const numeric=(node,lo,hi)=>{const n=Number(node.value);if(!node.value.trim()||!Number.isFinite(n)||n<lo||n>hi)throw Error('Enter '+node.getAttribute('aria-label')+' from '+lo+' to '+hi+'.');return n;};
   const t=numeric(criterion,0,100),g=numeric(group,1,50),it=numeric(intervention,0,100),next={...old,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])),orientation:orientation.value,includeNotes:notes.checked,logoData,interventionThreshold:it};
   if(globalMode){delete next.plan;delete next.selected;delete next.enrolled;save.disabled=true;const values={...next,threshold:t,groupPercent:g};if(window.parent!==window)await requestTOS('saveDefaults',values);else{const prefs=shared.readStorage(localStorage,shared.KEY),legacy=shared.readStorage(localStorage,shared.LEGACY),encoded=JSON.stringify(shared.merge(prefs,legacy,{},values));localStorage.setItem(shared.KEY,encoded);if(localStorage.getItem(shared.KEY)!==encoded)throw Error('Unable to verify saved defaults.');}save.disabled=false;status.textContent='Default settings saved locally for TOS and Item Analysis.';}

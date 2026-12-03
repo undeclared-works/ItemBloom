@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/statistical-engine.test.cjs tests/unified-assessment.test.cjs tests/formal-reports.test.cjs
+      - run: node --test tests/statistical-engine.test.cjs tests/unified-assessment.test.cjs tests/formal-reports.test.cjs tests/shared-defaults.test.cjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -19,4 +19,13 @@ from pypdf import PdfReader
 pdf = '\n'.join(page.extract_text() or '' for page in PdfReader(p / 'report.pdf').pages)
 assert 'C Recommender' in pdf and 'Department of Education' in pdf
 assert 'Notes and interpretation' not in pdf and 'about:blank' not in pdf
-print("Native DOCX and XLSX opened and verified with independent libraries.")
+from docx.oxml.ns import qn
+sig_tables = [t for t in doc.tables if any('C Recommender' in c.text for row in t.rows for c in row.cells)]
+assert sig_tables and all(len(t.rows) == 1 and t.rows[0]._tr.trPr.find(qn('w:cantSplit')) is not None for t in sig_tables)
+assert all(sheet.page_setup.fitToWidth == 1 for sheet in wb)
+for name in ['A Teacher','B Checker','C Recommender','D Approver']:
+    for filename in ['report.pdf','pagination.pdf']:
+        pages = [p.extract_text() or '' for p in PdfReader(p / filename).pages]
+        matched = [page for page in pages if name in page]
+        assert matched and all('C Recommender' in page and 'Head Teacher III' in page and 'Recommending approval:' in page and 'A Teacher' in page and 'D Approver' in page for page in matched), (filename,name)
+print("Native DOCX, XLSX, PDF and signatory pagination verified with independent libraries.")

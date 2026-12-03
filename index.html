@@ -1245,7 +1245,7 @@ window.ItemBloomListAssessments=()=>{
  for(const [id,obj] of Object.entries(cachedDrafts)){if(!validShape(obj))continue;const existing=a.get(id);if(!existing)a.set(id,{id,title:obj.displayName||displayDefaultName(obj),total:Number(obj.total)||0,grade:obj.grade,subject:obj.subject,section:obj.section,term:obj.term,schoolYear:obj.header?.sy,testType:obj.testType,otherTestType:obj.otherTestType,saved:false});}
  return [...a.values()].sort((x,y)=>x.title.localeCompare(y.title));
 };
-function analysisHeaderSnapshot(header){const h=header||{};return Object.fromEntries(HEADERS.map(([k])=>[k,['UU UUU','XX XXX','YY YYY','ZZ ZZZ'].includes(h[k])?'':String(h[k]||'')]));}
+function analysisHeaderSnapshot(header){const h=header||{};return Object.fromEntries([...HEADERS.map(([k])=>k),'district'].map(k=>[k,['UU UUU','XX XXX','YY YYY','ZZ ZZZ'].includes(h[k])?'':String(h[k]||'')]));}
 function legacyAnalysisPrefs(){return draftStorage.readJSON(globalThis.ItemBloomDefaults.LEGACY,{},v=>v&&typeof v==='object'&&!Array.isArray(v));}
 function sharedDefaults(){return globalThis.ItemBloomDefaults.read(readPreferences(),legacyAnalysisPrefs(),defaultHeader);}
 window.ItemBloomReportDefaults=()=>({header:globalThis.ItemBloomDefaults.headerFor(readPreferences(),legacyAnalysisPrefs(),defaultHeader),settings:sharedDefaults()});

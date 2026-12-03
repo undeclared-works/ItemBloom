@@ -18,13 +18,13 @@ function section(title,table,paragraphs=[]){return {title,table,paragraphs};}
 const signatoryDefs=[['prepared','teacher','Prepared by:'],['checked','checkedBy','Checked by:'],['recommended','recommendedBy','Recommending approval:'],['approved','approvedBy','Approved by:']];
 function headerValues(snapshot,settings={}){
  const linked=snapshot.linkedAssessment&&!snapshot.linkedAssessment.manual?snapshot.linkedAssessment:null,h=linked?.header||{},values={};
- for(const k of ['region','division','school','district','town'])values[k]=clean(h[k]||settings[k]||'');
+ for(const k of ['region','division','school','district','town'])values[k]=clean(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(h,k)?h[k]:h[k]||settings[k]||'');
  for(const [prefix,name,label] of signatoryDefs){
   // If a TOS has a signatory, inherit the entire block (including its exact label and position).
-  const inherited=clean(h[prefix+'Name']);
-  values[name]=inherited||clean(settings[name]);
-  values[prefix+'Role']=inherited?clean(h[prefix+'Role']):clean(settings[prefix+'Role']);
-  values[prefix+'Label']=inherited?clean(h[prefix+'Label'])||label:clean(settings[prefix+'Label'])||label;
+  const inherited=clean(h[prefix+'Name']),hasBlock=!!inherited||linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(h,prefix+'Name');
+  values[name]=hasBlock?inherited:clean(settings[name]);
+  values[prefix+'Role']=hasBlock?clean(h[prefix+'Role']):clean(settings[prefix+'Role']);
+  values[prefix+'Label']=hasBlock?clean(h[prefix+'Label'])||label:clean(settings[prefix+'Label'])||label;
  }
  return values;
 }
