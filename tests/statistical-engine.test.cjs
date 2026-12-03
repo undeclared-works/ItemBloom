@@ -86,7 +86,7 @@ test('Aggregate validation rejects invalid and unsupported input',()=>{
 });
 test('Source records remain unchanged; serializable output',()=>{
  const data={itemCount:2,examineeCount:4,learners:balanced.map(answers=>({answers:[...answers]})),invalidCells:0};const before=JSON.stringify(data);
- const a=api.score(data,[['A'],['A']],[1,1],70,['any','any'],[4,4]);eq(JSON.stringify(data),before);eq(JSON.parse(JSON.stringify(a)).methodology.version,'1.2.0');
+ const a=api.score(data,[['A'],['A']],[1,1],70,['any','any'],[4,4]);eq(JSON.stringify(data),before);eq(JSON.parse(JSON.stringify(a)).methodology.version,'1.3.0');
 });
 test('Supplied GADGET discrimination boundaries and advisory decisions',()=>{
  for(const [d,label,action] of [[-1,'Poor','Reject'],[0,'Poor','Reject'],[.10,'Poor','Reject'],[.109999,'Poor','Reject'],[.11,'Marginal','Revise'],[.19,'Marginal','Revise'],[.20,'Reasonably Good','Improve'],[.29,'Reasonably Good','Improve'],[.30,'Satisfactory Good','Retain'],[.39,'Satisfactory Good','Retain'],[.40,'Very Good','Retain'],[1,'Very Good','Retain']]){
@@ -113,10 +113,19 @@ test('Custom cutoffs, exact class PL and competency response percentage independ
 test('DepEd default proficiency, mastery and facility boundaries',()=>{
  for(const [v,label] of [[0,'Not Proficient'],[24.99,'Not Proficient'],[25,'Low Proficient'],[49.99,'Low Proficient'],[50,'Nearly Proficient'],[75,'Proficient'],[90,'Highly Proficient'],[100,'Highly Proficient']])eq(api.classifyPercent(v,'proficiency'),label);
  for(const [v,label] of [[0,'Absolutely No Mastery'],[5,'Very Low Mastery'],[15,'Low Mastery'],[35,'Average Mastery'],[66,'Moving Towards Mastery'],[86,'Closely Approximating Mastery'],[96,'Mastered']])eq(api.classifyPercent(v,'mastery'),label);
- for(const [v,label] of [[0,'Very Difficult'],[.21,'Difficult'],[.41,'Average'],[.61,'Easy'],[.81,'Very Easy']])eq(api.classifyDifficulty(v),label);
+ for(const [v,label] of [[0,'Very Difficult'],[.21,'Difficult'],[.41,'Average'],[.61,'Easy'],[.81,'Very Easy']])eq(api.classifyDifficulty(v,{preset:'deped-bea'}),label);
  eq(api.classifyDiscrimination(.15),'Poor');eq(api.classifyDiscrimination(.25),'Marginal');eq(api.classifyDiscrimination(.35),'Reasonably Good');eq(api.classifyDiscrimination(.40),'Very Good');
  eq(api.profiles.beaDiBand(-.1),'≤0');eq(api.profiles.beaDiBand(.31),'0.31–<0.46');eq(api.profiles.beaDiBand(.61),'≥0.61');
  const a=score(balanced,{profile:{preset:'deped-bea'}});eq(a.classProficiency,'Nearly Proficient');eq(a.methodology.version,'1.2.0');eq(a.proficiencyCounts['Highly Proficient'],1);eq(a.proficiencyCounts['Not Proficient'],1);
  eq(api.profiles.info.group.links.some(x=>x[1].includes('h0057123')),true);eq(api.profiles.info.criterion.links.length,0);
+});
+test('Combined SDO matrix, BEA bands, corrected point-biserial and safeguards',()=>{
+ const p={preset:'isabela-bea'};eq(api.profiles.normalize(),p);for(const [v,label] of [[0,'Difficult'],[.24999,'Difficult'],[.25,'Average'],[.75999,'Average'],[.76,'Easy'],[1,'Easy']])eq(api.classifyDifficulty(v,p),label);
+ for(const [d,acts] of [[-.2,['Discard','Improve','Discard']],[.19,['Discard','Improve','Discard']],[.2,['Improve','Improve','Improve']],[.3,['Improve','Retain','Improve']],[.4,['Improve','Retain','Improve']]])['Difficult','Average','Easy'].forEach((x,i)=>eq(api.profiles.matrixDecision(x,d),acts[i]));
+ const positive=score(Array.from({length:10},(_,i)=>i<5?['A','A']:['B','B']),{profile:p});near(positive.perItem[0].pointBiserial,1);eq(positive.perItem[0].action,'Retain');eq(positive.perItem[0].beaDifficultyBand,'41–<61%');
+ const negative=score(Array.from({length:10},(_,i)=>i<5?['A','B']:['B','A']),{profile:p});near(negative.perItem[0].pointBiserial,-1);eq(negative.perItem[0].d,null);eq(negative.perItem[0].action,'More data needed');
+ const constant=score(Array.from({length:10},(_,i)=>['A',i<5?'A':'B']),{profile:p});eq(constant.perItem[0].pointBiserial,null);eq(constant.perItem[1].pointBiserial,null);
+ const small=score(balanced,{profile:p});eq(small.perItem[0].action,'Review');eq(small.perItem[0].flags.some(x=>x.startsWith('Small sample')),true);
+ const aggregate=api.scoreAggregate({entryMode:'aggregate',itemCount:1,examineeCount:33,correctCounts:[17]},null,[1],70,null,[4]);eq(aggregate.perItem[0].pointBiserial,null);eq(aggregate.perItem[0].indexDecision,null);eq(aggregate.perItem[0].action,'More data needed');near(aggregate.perItem[0].p,17/33);
 });
 console.log('Statistical acceptance: '+scenarios+' scenarios, '+checks+' assertions passed.');
