@@ -4,7 +4,7 @@
 const KEY='itembloom-tos-preferences-v10',LEGACY='itembloom-analysis-defaults-v1';
 const sharedKeys=['region','division','district','school','town','schoolYear','teacher','checkedBy','recommendedBy','approvedBy','preparedLabel','preparedRole','checkedLabel','checkedRole','recommendedLabel','recommendedRole','approvedLabel','approvedRole'];
 const aliases={schoolYear:'sy',teacher:'preparedName',checkedBy:'checkedName',recommendedBy:'recommendedName',approvedBy:'approvedName'};
-const analysisKeys=['threshold','groupPercent','interventionThreshold','orientation','includeNotes','repeatTableHeadings','statisticalProfile'];
+const analysisKeys=['threshold','groupPercent','interventionThreshold','orientation','includeNotes','repeatTableHeadings','legacyCompetencyComparison','statisticalProfile'];
 const DEFAULT_BLOOM=[40,20,20,10,5,5];
 function validDistribution(dist){return Array.isArray(dist)&&dist.length===6&&dist.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100)&&Math.abs(dist.reduce((a,b)=>a+b,0)-100)<1e-7;}
 const placeholders=new Set(['UU UUU','XX XXX','YY YYY','ZZ ZZZ']);
@@ -20,14 +20,14 @@ function read(prefs,legacy,base={}){
  const rawLogo=!migrated&&own(legacy,'logoData')?legacy.logoData:prefs.logoData;out.logoData=validLogo(rawLogo)?rawLogo:'';
  const analysis=migrated?obj(prefs.analysisDefaults):{...legacy,...obj(prefs.analysisDefaults)};
  for(const k of analysisKeys)if(own(analysis,k))out[k]=analysis[k];
- out.repeatTableHeadings=out.repeatTableHeadings===true;out.statisticalProfile=profiles.normalize(out.statisticalProfile);const tos=obj(prefs.tosDefaults);out.bloomDistribution=validDistribution(tos.bloomDistribution)?tos.bloomDistribution.slice():DEFAULT_BLOOM.slice();out.numbering=tos.numbering==='horizontal'?'horizontal':'vertical';
+ out.repeatTableHeadings=out.repeatTableHeadings===true;out.legacyCompetencyComparison=out.legacyCompetencyComparison===true;out.statisticalProfile=profiles.normalize(out.statisticalProfile);const tos=obj(prefs.tosDefaults);out.bloomDistribution=validDistribution(tos.bloomDistribution)?tos.bloomDistribution.slice():DEFAULT_BLOOM.slice();out.numbering=tos.numbering==='horizontal'?'horizontal':'vertical';
  return out;
 }
 function merge(prefs,legacy,base,input){
  prefs=obj(prefs);input=obj(input);const current=read(prefs,legacy,base),header={...obj(base),...obj(prefs.header)},analysisDefaults={...obj(prefs.analysisDefaults)};
  for(const k of sharedKeys){const value=own(input,k)?input[k]:current[k];if(typeof value!=='string'||value.length>180)throw Error('Invalid shared setting: '+k);header[aliases[k]||k]=value;}
  const logo=own(input,'logoData')?input.logoData:current.logoData;if(logo!==''&&!validLogo(logo))throw Error('Invalid report logo.');
- for(const k of analysisKeys){const v=own(input,k)?input[k]:current[k];if(v===undefined)continue;if(k==='statisticalProfile'){analysisDefaults[k]=profiles.normalize(v);continue;}if(k==='orientation'){if(!['portrait','landscape'].includes(v))throw Error('Invalid paper orientation.');}else if(k==='includeNotes'||k==='repeatTableHeadings'){if(typeof v!=='boolean')throw Error('Invalid notes setting.');}else if(!Number.isFinite(v)||v<(k==='groupPercent'?1:0)||v>(k==='groupPercent'?50:100))throw Error('Invalid computation setting: '+k);analysisDefaults[k]=v;}
+ for(const k of analysisKeys){const v=own(input,k)?input[k]:current[k];if(v===undefined)continue;if(k==='statisticalProfile'){analysisDefaults[k]=profiles.normalize(v);continue;}if(k==='orientation'){if(!['portrait','landscape'].includes(v))throw Error('Invalid paper orientation.');}else if(k==='includeNotes'||k==='repeatTableHeadings'||k==='legacyCompetencyComparison'){if(typeof v!=='boolean')throw Error('Invalid notes setting.');}else if(!Number.isFinite(v)||v<(k==='groupPercent'?1:0)||v>(k==='groupPercent'?50:100))throw Error('Invalid computation setting: '+k);analysisDefaults[k]=v;}
  const bloom=own(input,'bloomDistribution')?input.bloomDistribution:current.bloomDistribution,numbering=own(input,'numbering')?input.numbering:current.numbering;
  if(!validDistribution(bloom))throw Error('Bloom distribution must contain six nonnegative percentages totaling 100%.');if(!['vertical','horizontal'].includes(numbering))throw Error('Invalid item placement sequence.');
  const next={...prefs,header,logoData:logo||null,analysisDefaults,tosDefaults:{bloomDistribution:bloom.slice(),numbering},sharedReportVersion:1};delete next.dist;return next;
