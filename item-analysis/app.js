@@ -691,7 +691,7 @@ function performAnalysis(){if(!state.data)return;const pending=selectedSections(
 function renderStatisticalDetails(a){
  const box=$('statisticalDetails');clear(box);if(a.scope)box.append(el('p',{class:'subtle'},'Analysis scope: '+a.scope.sections.map(s=>s.name+' ('+s.examinees+')').join(' + ')));
  box.append(el('p',{class:'subtle'},'Median: '+decimal(a.median)+' · Low: '+decimal(a.lowest)+' · High: '+decimal(a.highest)+' · Range: '+decimal(a.range)+' · Population variance: '+decimal(a.variance)));
- box.append(el('p',{class:'subtle'},'KR-20: '+(a.reliability.interpretation||'Unavailable')+' · '+(a.reliability.reason||a.reliability.basis||'')));
+ box.append(el('p',{class:'subtle'},'KR-20: '+(a.reliability.interpretation||'Unavailable')+' · '+([a.reliability.reason||a.reliability.basis||'',a.reliability.smallSample?'Small sample — interpret cautiously.':''].filter(Boolean).join(' · '))));
  if(a.proficiencyCounts)box.append(el('p',{class:'subtle'},'Learner proficiency: '+Object.entries(a.proficiencyCounts).map(([name,n])=>name+' '+n).join(' · ')));
  if(state.linkedAssessment?.rows?.length){
   try{
@@ -729,7 +729,7 @@ function renderAnalysis(){const a=state.analysis;if(!a)return;$('openReports').d
  a.perItem.filter(i=>filter==='All'||(filter==='attention'?i.action!=='Retain'||i.flags?.some(f=>f.startsWith('Negative')||f.startsWith('Extreme')||f==='Review distractors'):i.action===filter)).forEach(i=>{
  const tr=el('tr',{tabindex:'0',role:'button','aria-label':`Inspect item ${i.item}`});
  for(const v of [i.item,i.p===null?'N/A':i.p.toFixed(4)+' · '+i.difficulty,i.d===null?'N/A':i.d.toFixed(4)+' · '+i.discrimination,i.p===null?'N/A':i.correct, i.action]){
- const td=el('td',{class:typeof v==='string'&&['Retain','Improve','Revise','Reject','Review'].includes(v)?`chip ${v}`:''},v);tr.appendChild(td);}
+ const td=el('td',{class:typeof v==='string'&&['Retain','Improve','Discard','Revise','Reject','Review'].includes(v)?`chip ${v}`:''},v);tr.appendChild(td);}
  tr.addEventListener('click',()=>showItem(i));tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showItem(i);}});tbody.appendChild(tr);
  });
  if(!tbody.childNodes.length){const tr=el('tr');const td=el('td',{colspan:'5'},'No items in this category.');tr.appendChild(td);tbody.appendChild(tr);}

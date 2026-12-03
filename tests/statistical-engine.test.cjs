@@ -123,9 +123,9 @@ test('Combined SDO matrix, BEA bands, corrected point-biserial and safeguards',(
  const p={preset:'isabela-bea'};eq(api.profiles.normalize(),p);for(const [v,label] of [[0,'Difficult'],[.24999,'Difficult'],[.25,'Average'],[.75999,'Average'],[.76,'Easy'],[1,'Easy']])eq(api.classifyDifficulty(v,p),label);
  for(const [d,acts] of [[-.2,['Discard','Improve','Discard']],[.19,['Discard','Improve','Discard']],[.2,['Improve','Improve','Improve']],[.3,['Improve','Retain','Improve']],[.4,['Improve','Retain','Improve']]])['Difficult','Average','Easy'].forEach((x,i)=>eq(api.profiles.matrixDecision(x,d),acts[i]));
  const positive=score(Array.from({length:10},(_,i)=>i<5?['A','A']:['B','B']),{profile:p});near(positive.perItem[0].pointBiserial,1);eq(positive.perItem[0].action,'Retain');eq(positive.perItem[0].beaDifficultyBand,'41–<61%');
- const negative=score(Array.from({length:10},(_,i)=>i<5?['A','B']:['B','A']),{profile:p});near(negative.perItem[0].pointBiserial,-1);eq(negative.perItem[0].d,null);eq(negative.perItem[0].action,'More data needed');
+ const negative=score(Array.from({length:10},(_,i)=>i<5?['A','B']:['B','A']),{profile:p});near(negative.perItem[0].pointBiserial,-1);eq(negative.perItem[0].d,null);eq(negative.perItem[0].action,'Review');eq(negative.perItem[0].indexDecision,null);
  const constant=score(Array.from({length:10},(_,i)=>['A',i<5?'A':'B']),{profile:p});eq(constant.perItem[0].pointBiserial,null);eq(constant.perItem[1].pointBiserial,null);
- const small=score(balanced,{profile:p});eq(small.perItem[0].action,'Review');eq(small.perItem[0].flags.some(x=>x.startsWith('Small sample')),true);
+ const small=score(balanced,{profile:p});eq(small.perItem[0].action,'Review');eq(small.perItem[0].flags.some(x=>x.startsWith('Small sample')),true);eq(small.reliability.smallSample,true);
  const aggregate=api.scoreAggregate({entryMode:'aggregate',itemCount:1,examineeCount:33,correctCounts:[17]},null,[1],70,null,[4]);eq(aggregate.perItem[0].pointBiserial,null);eq(aggregate.perItem[0].indexDecision,null);eq(aggregate.perItem[0].action,'More data needed');near(aggregate.perItem[0].p,17/33);
 });
 console.log('Statistical acceptance: '+scenarios+' scenarios, '+checks+' assertions passed.');

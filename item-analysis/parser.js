@@ -544,7 +544,7 @@
     else if(item.d<.2)action='Revise';
     else if(item.d<.3||flags.some(f=>f.startsWith('Extreme')||f==='Review distractors'))action='Review';
     const indexDecision=profile.preset===profiles.DEFAULT?profiles.matrixDecision(item.difficulty,item.d):profiles.decision(item.d,profile);if(indexDecision!==null)action=indexDecision;
-    if(profile.preset===profiles.DEFAULT&&item.p!==null){if(item.d===null)action='More data needed';else if(item.d<0||n<10||item.pointBiserial!=null&&item.pointBiserial<0)action='Review';}
+    if(profile.preset===profiles.DEFAULT&&item.p!==null){if(item.pointBiserial!=null&&item.pointBiserial<0)action='Review';else if(item.d===null)action='More data needed';else if(item.d<0||n<10)action='Review';}
     if(profile.preset===profiles.DEFAULT&&indexDecision&&action!==indexDecision)flags.push('Matrix recommendation: '+indexDecision+'; safeguard requires review');
     return {...item,flags,action,indexDecision,reason:flags.length?flags.join('; ')+'. Teacher review required.':'Statistical indicators are favorable; verify content and instructional alignment.'};
   }
@@ -608,7 +608,7 @@
       const sumPQNumerator=active.reduce((s,i)=>s+BigInt(i.correct)*BigInt(n-i.correct),0n),K=BigInt(active.length);
       kr20=Number(K*(varianceNumerator-sumPQNumerator))/Number((K-1n)*varianceNumerator);
     }
-    const reliability={value:kr20,interpretation:classifyReliability(kr20),negative:kr20!==null&&kr20<0,basis:'Unweighted binary scores',itemCount:active.length,variance:binaryVariance,
+    const reliability={value:kr20,interpretation:classifyReliability(kr20),negative:kr20!==null&&kr20<0,basis:'Unweighted binary scores',itemCount:active.length,variance:binaryVariance,smallSample:n<10,
       reason:kr20===null?'Requires at least two examinees, two scored items and nonzero binary-score variance.':kr20<0?'Negative reliability — investigate scoring and item relationships.':null};
     return {total,...desc,mean:Number(sumUnits)/n/w.scale,mps:ratioPercent(sumUnits,denom*BigInt(n)),examineeCount:n,passed,below:n-passed,threshold:passThreshold,totals,pct,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,nominalGroupSize:n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0,groupSizeOverride,profile,classProficiency:ratioBand(sumUnits,denom*BigInt(n),'proficiency',profile),kr20,reliability,methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
   }

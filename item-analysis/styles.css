@@ -142,3 +142,5 @@
 .ib-analysis-settings .ib-settings-logo{display:block;width:76px;height:76px;object-fit:contain;margin:6px 0}.ib-settings-signature{padding:10px;border:1px solid #d9e0e7;border-radius:6px}.ib-settings-signature label{display:block;margin-top:6px}.ib-analysis-settings input[readonly]{background:#f1f3f5;color:#555}.ib-analysis-settings .dialogbody{max-width:1000px;margin:auto}.ib-analysis-settings h3{margin-top:18px}.ib-analysis-settings .ib-report-fields input:not([type=checkbox]){width:100%}.ib-analysis-settings label input[type=checkbox]{width:auto}
 
 .ib-method-info{border:1px solid #a0a0a055;border-radius:6px;padding:8px;margin:5px 0}.ib-method-info summary{cursor:pointer;font-weight:600}.ib-method-info p{margin:6px 0}.ib-method-info a{display:inline-block;margin:3px 0;overflow-wrap:anywhere}.ib-method-info summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+.chip.Discard{color:#a23232;font-weight:600}

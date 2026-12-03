@@ -67,7 +67,7 @@ function interventionPlan(a,snapshot,settings={}){
  return {key,threshold,rows,stale:!!settings.plan&&settings.plan.key!==key};
 }
 function reviewEvidence(i){
- return [i.d!==null?'Di '+fmt(i.d)+' — '+i.discrimination:'',...(i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight'))].filter(Boolean).join('; ');
+ return [i.d!==null?'Di '+fmt(i.d)+' — '+i.discrimination:'',i.pointBiserial!=null?'Corrected r_pb '+i.pointBiserial.toFixed(4):'',...(i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight'))].filter(Boolean).join('; ');
 }
 function build(a,snapshot,settings={},selected=order){
  if(!a||!Array.isArray(a.perItem)||!finite(a.mps)||!finite(a.mean)||!a.methodology)throw Error('Run a valid analysis first.');
@@ -104,7 +104,7 @@ function build(a,snapshot,settings={},selected=order){
   if(full&&scored.some(i=>i.multipleCount>0))parts.push(section('Multiple-mark response combinations',table(['Item','Response','Count','Frequency','Full credit'],scored.filter(i=>i.multipleCount>0).flatMap(i=>(i.responseCombinations||[]).filter(o=>o.count>0).map(o=>[i.item,o.response,o.count,pct(o.frequency),o.correct?'Yes':'No'])))));
   add(doc('distractors',parts,['Unselected or below 5% distractors warrant review; this is an advisory guideline. '+(di?'Nonnegative distractor discrimination also warrants review.':'')+' Reference: methodology '+a.methodology.version+'.',...(di?[diNote]:[]),...notesSmall]));
  }
- if(avail.reliability.available)add(doc('reliability',[section('Internal consistency',table(['Measure','Result'],[['KR-20',round(a.kr20)],['Interpretation',a.reliability.interpretation],['Examinees',a.examineeCount],['Scored items',a.reliability.itemCount??scored.length],['Scoring basis',a.reliability.basis||'Unweighted binary scores']]),a.kr20<0?['Negative reliability: investigate key accuracy, item relationships and scoring.']:[])],['KR-20 = k/(k−1) × (1 − Σp(1−p)/variance of binary totals). Population variance; unweighted dichotomous scores. Bands: ≥0.90 Excellent; ≥0.80 Very good; ≥0.70 Good; ≥0.60 Somewhat low; >0.50 Revision indicated; ≤0.50 Questionable. Reference: UT Austin classroom assessment interpretation.',...notesSmall]));
+ if(avail.reliability.available)add(doc('reliability',[section('Internal consistency',table(['Measure','Result'],[['KR-20',round(a.kr20)],['Interpretation',a.reliability.interpretation],['Examinees',a.examineeCount],['Scored items',a.reliability.itemCount??scored.length],['Scoring basis',a.reliability.basis||'Unweighted binary scores']]),[...(a.kr20<0?['Negative reliability: investigate key accuracy, item relationships and scoring.']:[]),...(a.reliability.smallSample?['Small sample — interpret reliability cautiously.']:[])])],['KR-20 = k/(k−1) × (1 − Σp(1−p)/variance of binary totals). Population variance; unweighted dichotomous scores. Bands: ≥0.90 Excellent; ≥0.80 Very good; ≥0.70 Good; ≥0.60 Somewhat low; >0.50 Revision indicated; ≤0.50 Questionable. Reference: UT Austin classroom assessment interpretation.',...notesSmall]));
  if(avail.consolidated.available){
   const sections=a.scope.sections,compare=sections.map(s=>[s.name,labels[s.input]||s.input,s.examinees,round(s.mean),pct(s.mps)]);
   compare.push(['Combined population','Pooled results',a.examineeCount,round(a.mean),pct(a.mps)]);
