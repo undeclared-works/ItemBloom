@@ -132,3 +132,6 @@
 .ib-count-foot.ib-invalid{color:#b34b32;font-weight:700}
 @media(max-width:1150px){.ib-option-counts-columns{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:750px){.ib-option-counts-columns{grid-template-columns:1fr}.ib-response-editor-toolbar>label{flex-basis:46%}}
+
+/* Unified section editor: small paged grids, no horizontal page overflow. */
+.ib-section-editor{width:min(96vw,1050px);max-height:92vh;overflow:auto}.ib-section-editor .dialogbody{max-width:none}.ib-section-setup{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.ib-section-setup label{min-width:130px}.ib-section-editor .gridwrap{max-width:100%;overflow:auto}.ib-section-editor td input{min-width:65px;width:100%;box-sizing:border-box}.ib-section-editor td input[aria-label$=' name']{min-width:160px}.ib-section-editor td input.ib-section-answer{min-width:58px}.ib-section-editor .notice:empty{display:none}.ib-section-editor .gridwrap table{width:100%}

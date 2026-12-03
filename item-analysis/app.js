@@ -442,6 +442,66 @@ function editCompetencies(){
  }catch(e){status.textContent=e.message;}};
  box.append(list,plus,status,save,cancel);dialog.append(box);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
+function sectionRecords(){return [currentSection(),...state.attachedSections];}
+function renderSectionEditor(previous=null){
+ if(!state.data)return;
+ const generation=workspaceGeneration,base=currentWorkspaceSnapshot(),k=state.data.itemCount,dialog=el('dialog',{class:'ib-section-editor','aria-label':previous?'Edit section':'Add section'}),body=el('div',{class:'dialogbody'}),status=el('p',{class:'notice',role:'status'}),name=el('input',{maxlength:'120',placeholder:'Section name'}),kind=el('select'),number=el('input',{type:'number',min:'1',max:'500',step:'1'}),setup=el('div',{class:'ib-section-setup'}),editor=el('div'),summary=el('p',{class:'subtle'}),save=el('button',{type:'button',class:'primary'},'Save section'),cancel=el('button',{type:'button',class:'light'},'Cancel'),adopt=el('input',{type:'checkbox'}),adoptLabel=el('label',{class:'ib-inline-actions'}),file=el('input',{type:'file',accept:'.csv,.xlsx,.xls'}),make=el('button',{type:'button',class:'light'},'Create manual sheet'),fileLabel=el('label',{},'Or import results file');
+ let draft=previous?structuredClone(previous.snapshot.data):null,page=0,itemPage=0,busy=false,imported=false,baseline=previous;
+ name.value=previous?.name||'';number.value='33';
+ for(const [value,label] of [['aggregate','Correct responses only'],['option-counts','Total responses per option'],['full','Complete individual responses']])kind.append(el('option',{value},label));
+ const label=(text,node)=>{const l=el('label',{},text);l.append(node);return l;};
+ fileLabel.append(file);setup.append(label('Input type',kind),label('Examinees',number),make,fileLabel);
+ adoptLabel.append(adopt,document.createTextNode(' Use current shared answer key, points and scoring rules (reverify correct counts if rules changed).'));
+ adopt.checked=!previous;adopt.disabled=!previous;
+ body.append(el('h2',{},previous?'Edit section':'Add section'),el('p',{class:'subtle'},k+' items · same actual examination and item numbering. Section edits are local; original imported files and separate saved records are unchanged.'),label('Section name',name));
+ if(!previous)body.append(setup);
+ body.append(adoptLabel,summary,editor,status,save,cancel);dialog.append(body);document.body.append(dialog);
+ function setBusy(on){busy=on;save.disabled=on||!draft;make.disabled=on;file.disabled=on;}
+ function showDraft(){
+  clear(editor);save.disabled=!draft||busy;if(!draft){summary.textContent='Choose a manual input type or import a results file.';return;}
+  const d=draft,m=assessment.mode(d),n=d.examineeCount;summary.textContent=n+' examinees · '+(m==='correct'?'correct counts only':m==='options'?'option totals':'individual responses')+' · '+d.filename;
+  const pager=el('div',{class:'ib-inline-actions'}),prev=el('button',{type:'button',class:'light'},'← Previous'),next=el('button',{type:'button',class:'light'},'Next →'),count=el('span',{class:'subtle'}),wrap=el('div',{class:'gridwrap'}),table=el('table'),head=el('thead'),tbody=el('tbody'),hr=el('tr');
+  const size=m==='full'?5:25,length=m==='full'?n:k;page=Math.min(page,Math.max(0,Math.ceil(length/size)-1));const from=page*size,to=Math.min(length,from+size);
+  prev.disabled=page===0;next.disabled=to===length;prev.onclick=()=>{page--;showDraft();};next.onclick=()=>{page++;showDraft();};count.textContent=(from+1)+'–'+to+' of '+length;
+  pager.append(prev,next,count);editor.append(pager);head.append(hr);table.append(head,tbody);wrap.append(table);editor.append(wrap);
+  function cell(tr,node){const td=el('td');td.append(node);tr.append(td);}
+  function countInput(value,description,onchange,blankMeansZero){
+   const x=el('input',{type:'number',min:'0',max:String(n),step:'1','aria-label':description,placeholder:blankMeansZero?'0':'Required'});x.value=value==null?'':String(value);
+   x.onchange=()=>{const raw=x.value.trim(),v=raw===''?(blankMeansZero?0:null):Number(raw);if(x.validity.badInput||v!==null&&(!Number.isInteger(v)||v<0||v>n)){status.textContent='Enter a whole number from 0 to '+n+'.';x.value=value==null?'':String(value);return;}onchange(v);value=v;status.textContent='';};return x;
+  }
+  if(m==='full'){
+   const fromItem=itemPage*10,toItem=Math.min(k,fromItem+10),ip=el('div',{class:'ib-inline-actions'}),left=el('button',{type:'button',class:'light'},'← Items'),right=el('button',{type:'button',class:'light'},'Items →');left.disabled=itemPage===0;right.disabled=toItem===k;left.onclick=()=>{itemPage--;showDraft();};right.onclick=()=>{itemPage++;showDraft();};ip.append(left,right,el('span',{class:'subtle'},'Items '+(fromItem+1)+'–'+toItem));editor.insertBefore(ip,wrap);
+   for(const t of ['#','Learner','Roster',...Array.from({length:toItem-fromItem},(_,j)=>'Q'+(fromItem+j+1))])hr.append(el('th',{},t));
+   for(let i=from;i<to;i++){const l=d.learners[i],tr=el('tr'),nm=el('input',{maxlength:'120','aria-label':'Learner '+(i+1)+' name'}),ro=el('input',{maxlength:'35','aria-label':'Learner '+(i+1)+' roster'});nm.value=l.nameMissing?'':l.name;ro.value=l.roster;nm.onchange=()=>{l.name=nm.value.trim()||'Learner '+(i+1);l.nameMissing=!nm.value.trim();};ro.onchange=()=>{l.roster=ro.value.trim();};tr.append(el('td',{},i+1));cell(tr,nm);cell(tr,ro);
+    for(let j=fromItem;j<toItem;j++){const x=el('input',{maxlength:'15','aria-label':'Learner '+(i+1)+' item '+(j+1),class:'ib-section-answer'});x.value=l.answers[j];x.onchange=()=>{const t=parser.responseToken(x.value);if(!t.valid){status.textContent='Unrecognized response. Use A–J, T/F, numeric or blank.';x.value=l.answers[j];return;}l.answers[j]=t.value;x.value=t.value;status.textContent='';};cell(tr,x);}tbody.append(tr);
+   }
+  }else{
+   const opts=Array.from({length:state.choiceCount},(_,i)=>String.fromCharCode(65+i));for(const t of ['Item',...(m==='correct'?['Correct responses']:opts)])hr.append(el('th',{},t));
+   for(let j=from;j<to;j++){const tr=el('tr');tr.append(el('td',{},j+1));if(m==='correct')cell(tr,countInput(d.correctCounts[j],'Correct count item '+(j+1),v=>d.correctCounts[j]=v,false));else for(const o of opts)cell(tr,countInput(d.optionCounts[j][o]??0,'Item '+(j+1)+' option '+o,v=>d.optionCounts[j][o]=v,true));tbody.append(tr);}
+  }
+ }
+ make.onclick=()=>{try{if(draft&&!confirm('Replace this unsaved section draft?'))return;draft=assessment.makeManualData(kind.value,Number(number.value),k,name.value||'Manual section',state.choiceCount);imported=false;page=itemPage=0;status.textContent='';showDraft();}catch(e){status.textContent=e.message;}};
+ file.onchange=async()=>{const chosen=file.files?.[0];if(!chosen)return;file.value='';if(draft&&!confirm('Replace this unsaved section draft?'))return;setBusy(true);try{
+  if(!/\.(csv|xlsx|xls)$/i.test(chosen.name)||chosen.size>parser.MAX_BYTES)throw Error('Choose a CSV or Excel results file within the 15 MB limit.');
+  const data=/\.csv$/i.test(chosen.name)?parser.extract(await chosen.text(),chosen.name):await globalThis.ItemBloomExcel.normalize(chosen,parser,selectResultSheet);
+  if(!data||generation!==workspaceGeneration||!dialog.open)return;
+  assessment.verifyImportedKey(base,data);draft=data;imported=true;page=itemPage=0;status.textContent='Imported locally. Verify the shared answer key and maximum point values before saving.';
+ }catch(e){status.textContent=e.message;}finally{setBusy(false);if(dialog.open)showDraft();}};
+ cancel.onclick=()=>{if(!busy)dialog.close();};dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ save.onclick=()=>{if(busy||!draft)return;try{
+  if(generation!==workspaceGeneration)throw Error('The assessment workspace changed.');
+  const id=previous?.id||'sec-'+crypto.randomUUID(),nm=assessment.sectionName(name.value,sectionRecords(),id);
+  if(!previous&&state.attachedSections.length>=100)throw Error('Maximum 100 additional sections.');
+  if(sectionRecords().filter(s=>s.id!==id).reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0)+draft.examineeCount>20000)throw Error('Combined examinee limit of 20,000 exceeded.');
+  const shared=currentWorkspaceSnapshot();if(imported)assessment.verifyImportedKey(shared,draft);
+  if(previous&&adopt.checked&&!confirm('Reverify this section against the current shared scoring rules. Correct-response-only totals may need correction if the answer key changed. Continue?'))return;
+  if(!previous&&!confirm('Confirm that this section took the same actual examination with matching item numbers and shared scoring rules, and has no overlapping examinees. Imported points are not verified maximum weights. Continue?'))return;
+  const record=assessment.makeSection(parser,shared,draft,{id,name:nm,previous:baseline,adoptRules:adopt.checked});
+  if(previous)state.attachedSections=state.attachedSections.map(s=>s.id===id?record:s);else state.attachedSections=[...state.attachedSections,record];
+  state.scopeIds=[id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();dialog.close();
+ }catch(e){status.textContent=e.message;}};
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});showDraft();dialog.showModal();
+}
 function currentSection(){
  const name=state.sectionsText.trim()||state.linkedAssessment?.section||'Current section';
  return {id:workspaceId,name,snapshot:currentWorkspaceSnapshot()};
@@ -449,13 +509,14 @@ function currentSection(){
 function renderSectionPanel(){
  const box=$('sectionPanel');clear(box);if(!state.data)return;
  const current=currentSection();
- box.append(el('p',{class:'subtle'},'Current section: '+current.name+' · '+state.data.examineeCount+' examinees. Add saved section records from the same actual examination. Attached records are local snapshots; edit the source record and reattach to refresh.'));
+ box.append(el('p',{class:'subtle'},'Primary section: '+current.name+' · '+state.data.examineeCount+' examinees. Add or edit sections here; imported and attached records are local copies. Select one or more sections for analysis.'));
  const records=[current,...state.attachedSections];
+ const all=el('button',{type:'button',class:'light'},'Select all sections');all.onclick=()=>{state.scopeIds=records.map(s=>s.id);invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};box.append(all);
  for(const s of records){
   const row=el('div',{class:'ib-inline-actions'}),label=el('label'),tick=el('input',{type:'checkbox'});tick.checked=state.scopeIds.length?state.scopeIds.includes(s.id):s.id===current.id;
   tick.onchange=()=>{const selected=state.scopeIds.length?[...state.scopeIds]:[current.id];state.scopeIds=tick.checked?[...new Set([...selected,s.id])]:selected.filter(x=>x!==s.id);if(!state.scopeIds.length)state.scopeIds=[current.id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};
   label.append(tick,document.createTextNode(' '+s.name+' · '+s.snapshot.data.examineeCount));row.append(label);
-  if(s.id!==current.id){const remove=el('button',{type:'button',class:'light'},'Detach');remove.onclick=()=>{state.attachedSections=state.attachedSections.filter(x=>x.id!==s.id);state.scopeIds=state.scopeIds.filter(id=>id!==s.id);invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};row.append(remove);}
+  if(s.id!==current.id){const edit=el('button',{type:'button',class:'light'},'Edit');edit.onclick=()=>renderSectionEditor(s);row.append(edit);const remove=el('button',{type:'button',class:'light'},s.managed?'Remove':'Detach');remove.onclick=()=>{if(!confirm('Remove this section from this assessment? The local section copy will be removed; any independent source record stays intact.'))return;state.attachedSections=state.attachedSections.filter(x=>x.id!==s.id);state.scopeIds=state.scopeIds.filter(id=>id!==s.id);if(!state.scopeIds.length)state.scopeIds=[current.id];invalidateAnalysis();refreshReadiness();scheduleWorkspaceSave();renderSectionPanel();};row.append(remove);}
   box.append(row);
  }
 }
@@ -724,14 +785,14 @@ $('closeItem').addEventListener('click',()=>$('itemDialog').close());$('dismissI
 $('manualFullStart').addEventListener('click',()=>openManual('full'));
 $('manualCountsStart').addEventListener('click',()=>openManual('option-counts'));
 $('manualCorrectStart').addEventListener('click',()=>openManual('aggregate'));
-$('editCompetencies').addEventListener('click',editCompetencies);$('attachSection').addEventListener('click',()=>void attachSection());
+$('editCompetencies').addEventListener('click',editCompetencies);$('attachSection').addEventListener('click',()=>void attachSection());$('addSection').addEventListener('click',()=>renderSectionEditor());
 $('updateTOSLink').addEventListener('click',()=>{if(state.linkedAssessment&&!state.linkedAssessment.manual)void chooseAssessment(state.linkedAssessment.id);});
 $('closeManual').addEventListener('click',()=>$('manualDialog').close());$('cancelManual').addEventListener('click',()=>$('manualDialog').close());
 $('manualSetupForm').addEventListener('submit',async e=>{e.preventDefault();const k=Number($('manualItems').value),n=Number($('manualExaminees').value);if(!Number.isInteger(k)||k<1||k>500||!Number.isInteger(n)||n<1||n>500)return alert('Choose 1–500 items and 1–500 examinees.');if(await createManual(manualStartMode,n,k,$('manualLabel').value.trim()))$('manualDialog').close();});
 $('addManualLearner').addEventListener('click',addManualLearner);
 $('refreshTOSLinks').addEventListener('click',()=>void refreshAssessmentOptions());
-$('analysisSections').addEventListener('input',e=>{
- state.sectionsText=e.target.value.slice(0,180);
+$('analysisSections').addEventListener('change',e=>{
+ const value=e.target.value.trim().slice(0,180);const effective=value||state.linkedAssessment?.section||'Current section';if(state.attachedSections.some(s=>s.name.trim().toLowerCase()===effective.toLowerCase())){alert('Section name already exists.');e.target.value=state.sectionsText;return;}state.sectionsText=value;invalidateAnalysis();
  if(state.data){renderImport();switchView(state.view);scheduleWorkspaceSave();}
 });
 $('linkedAssessment').addEventListener('change',e=>void chooseAssessment(e.target.value));

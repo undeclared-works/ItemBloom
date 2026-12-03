@@ -49,6 +49,48 @@ function compatible(base,other){
  }
  return true;
 }
+function makeManualData(kind,n,k,title,choiceCount=4){
+ check(['full','aggregate','option-counts'].includes(kind)&&integer(n,1,500)&&integer(k,1,500)&&integer(choiceCount,2,10),'Invalid manual section dimensions.');
+ const full=kind==='full',correct=kind==='aggregate';
+ return {format:'itembloom-normalized-responses',schemaVersion:1,provider:full?'Manual complete responses':correct?'Manual correct counts':'Manual option totals',sourceSchema:full?'Manual learner answers':correct?'Correct responses per item':'Response totals by option',entryMode:kind,filename:String(title||'Manual section'),itemCount:k,examineeCount:n,headers:Array.from({length:k},(_,i)=>'Q'+(i+1)),answerKey:Array.from({length:k},()=>[]),points:Array(k).fill(1),learners:full?Array.from({length:n},(_,i)=>({id:'manual-'+(i+1),name:'Learner '+(i+1),roster:'',nameMissing:true,answers:Array(k).fill('')})):[],correctCounts:correct?Array(k).fill(null):null,optionCounts:kind==='option-counts'?Array.from({length:k},()=>Object.fromEntries(Array.from({length:choiceCount},(_,i)=>[String.fromCharCode(65+i),0]))):null,invalidCells:0,blankCells:full?n*k:0,multiMarkCells:0,missingNameCount:full?n:0,warnings:[]};
+}
+function sectionName(name,records,except){
+ const clean=String(name||'').trim();check(clean&&clean.length<=120,'Enter a section name (up to 120 characters).');
+ check(!records.some(s=>s.id!==except&&String(s.name).trim().toLowerCase()===clean.toLowerCase()),'Section name already exists.');return clean;
+}
+function verifyImportedKey(base,data){
+ const r=rules(base);check(data.itemCount===r.n,'Item count differs from the assessment.');
+ check(Array.isArray(data.answerKey)&&data.answerKey.length===r.n,'Invalid imported answer key.');
+ for(let i=0;i<r.n;i++){const k=data.answerKey[i];check(Array.isArray(k),'Invalid imported answer key at item '+(i+1)+'.');if(k.length&&r.key[i].length)check(JSON.stringify([...k].sort())===JSON.stringify(r.key[i]),'Imported key differs at item '+(i+1)+'. Verify the actual exam and shared key before adding.');}
+}
+function validateSectionDraft(parser,data,choiceCount){
+ const n=data.examineeCount,k=data.itemCount;
+ check(integer(n,1,20000)&&integer(k,1,500),'Invalid section dimensions.');
+ if(mode(data)==='correct'){
+  check(Array.isArray(data.correctCounts)&&data.correctCounts.length===k&&data.correctCounts.every(v=>v===null||integer(v,0,n)),'Correct counts must be blank or whole numbers within the examinee count.');
+ }else if(mode(data)==='options'){
+  check(Array.isArray(data.optionCounts)&&data.optionCounts.length===k,'Missing option counts.');
+  for(const [j,counts] of data.optionCounts.entries()){let sum=0;for(const [o,v] of Object.entries(counts)){check(/^[A-J]$/.test(o)&&integer(v??0,0,n),'Invalid option count at item '+(j+1)+'.');check(o.charCodeAt(0)-64<=choiceCount||!v,'Option outside shared choice range at item '+(j+1)+'.');sum+=v??0;}check(sum<=n,'Option total exceeds examinees at item '+(j+1)+'.');}
+ }else{
+  check(Array.isArray(data.learners)&&data.learners.length===n,'Learner count mismatch.');
+  const ids=new Set();let blanks=0,multiple=0,invalid=0;
+  for(const l of data.learners){check(l&&typeof l.id==='string'&&!ids.has(l.id)&&typeof l.name==='string'&&typeof l.roster==='string'&&Array.isArray(l.answers)&&l.answers.length===k,'Invalid learner record.');ids.add(l.id);
+   for(const raw of l.answers){const t=parser.responseToken(raw);check(typeof raw==='string','Missing response cell; use an explicit blank.');if(!t.valid)invalid++;else if(!t.value)blanks++;else if(t.multiple)multiple++;}
+  }
+  data.invalidCells=invalid;data.blankCells=blanks;data.multiMarkCells=multiple;data.missingNameCount=data.learners.filter(l=>l.nameMissing).length;
+ }
+ return data;
+}
+function makeSection(parser,base,data,{id,name,previous=null,adoptRules=false}){
+ const r=rules(base);check(typeof id==='string'&&id.length&&data.itemCount===r.n,'Section identity or item count differs.');
+ const d=clone(data);validateSectionDraft(parser,d,r.choiceCount);
+ const prior=previous?.snapshot;
+ const profile=prior&&!adoptRules?rules(prior):r;
+ const snapshot={data:d,key:clone(profile.key),originalKey:clone(prior?.originalKey||d.answerKey),points:[...profile.points],modes:[...profile.modes],choiceCount:profile.choiceCount,threshold:base.threshold,groupPercent:base.groupPercent,linkedAssessment:clone((prior&&!adoptRules?prior.linkedAssessment:base.linkedAssessment)||null),competencyMap:clone((prior&&!adoptRules?prior.competencyMap:base.competencyMap)||[]),bloomMap:clone((prior&&!adoptRules?prior.bloomMap:base.bloomMap)||[]),paper:clone(prior?.paper||null),manualMode:d.entryMode==='full'?'full':null,sectionsText:name,edits:clone(prior?.edits||[]),statisticalMethodologyVersion:parser.methodology.version,view:'import'};
+ // Keep the exact source answer key intact. Adopting shared rules is an explicit
+ // teacher action; correct-count records must be reverified against those rules.
+ return {id,name,managed:true,metadata:{...previous?.metadata,id,section:name,filename:d.filename,source:d.provider,itemCount:d.itemCount,learnerCount:d.examineeCount,updatedAt:new Date().toISOString()},snapshot};
+}
 function mode(d){return d.entryMode==='aggregate'?'correct':d.entryMode==='option-counts'?'options':'full';}
 function evaluate(parser,base,sections){
  check(Array.isArray(sections)&&sections.length>0,'Select at least one section.');
@@ -110,5 +152,5 @@ function reportData(a){
  if(v.competencyMastery.available)out.competencyMastery={rows:a.competencyMastery.rows.filter(r=>r.mastery!==null),unmapped:a.competencyMastery.unmapped,excluded:a.competencyMastery.excluded};
  return out;
 }
-return {mappingFromTOS,parseItems,manualMapping,compatible,evaluate,availability,reportData,mode};
+return {mappingFromTOS,parseItems,manualMapping,compatible,evaluate,availability,reportData,mode,makeManualData,sectionName,verifyImportedKey,validateSectionDraft,makeSection};
 });
