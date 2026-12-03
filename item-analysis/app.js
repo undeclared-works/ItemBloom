@@ -10,6 +10,7 @@ const multipleEntryMode=new Set();
 function el(tag, attrs={},text){const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>{if(k==='class')n.className=v;else n.setAttribute(k,v)});if(text!==undefined)n.textContent=String(text);return n;}
 function clear(node){node.replaceChildren();}
 const decimal=x=>Number.isFinite(x)?x.toFixed(2):'—';
+const percentText=x=>Number.isFinite(x)?decimal(x)+'%':'N/A';
 const HISTORY_LIMIT=100;
 let loadingWorkspace=false, saveTimer=null, saveSerial=Promise.resolve(true), dirtyRevision=0, persistedRevision=0, queuedRevision=0, lastSaveOk=true;
 let workspaceId=null,workspaceBaseline=null,workspaceGeneration=0,conflictBlocked=false;
@@ -46,7 +47,7 @@ function clearVerifiedSaveWarning(){
  if(loadingWorkspace||conflictBlocked||!lastSaveOk||dirtyRevision!==persistedRevision)return;
  const status=$('localSaveStatus');if(status)status.hidden=true;
 }
-function currentWorkspaceSnapshot(){return {data:state.data,key:state.key,originalKey:state.originalKey,points:state.points,modes:state.modes,choiceCount:state.choiceCount,threshold:state.threshold,groupPercent:state.groupPercent,edits:state.edits,linkedAssessment:state.linkedAssessment,competencyMap:state.competencyMap,paper:state.paper,manualMode:state.manualMode,sectionsText:state.sectionsText,view:state.view};}
+function currentWorkspaceSnapshot(){return {data:state.data,key:state.key,originalKey:state.originalKey,points:state.points,modes:state.modes,choiceCount:state.choiceCount,threshold:state.threshold,groupPercent:state.groupPercent,edits:state.edits,linkedAssessment:state.linkedAssessment,competencyMap:state.competencyMap,paper:state.paper,manualMode:state.manualMode,sectionsText:state.sectionsText,statisticalMethodologyVersion:parser.methodology.version,view:state.view};}
 async function resolveWorkspaceConflict(error){
  conflictBlocked=true;clearTimeout(saveTimer);saveTimer=null;
  const api=globalThis.ItemBloomWorkspace,guard=globalThis.ItemBloomSaveGuard;
@@ -146,6 +147,8 @@ function minimumChoiceCount(){
   const counts=state.data.optionCounts?.[j]||{};
   const values=[...state.key[j],...state.data.learners.map(l=>l.answers[j]),...Object.entries(counts).filter(([letter,n])=>Number(n)>0).map(([letter])=>letter)].map(x=>String(x||'').toUpperCase());
   const trueFalse=values.some(x=>x==='T');
+  const numeric=values.filter(x=>/^\d+$/.test(x));
+  if(numeric.length)required=Math.max(required,...numeric.map(x=>Number(x)+(numeric.includes('0')?1:0)));
   for(const value of values){
    if(!/^[A-J]+$/.test(value))continue;
    for(const letter of value){
@@ -327,35 +330,8 @@ function renderIndividualEditor(){
 }
 function editAnswer(learner,j){const old=learner.answers[j];const raw=prompt(`Response for ${learner.name}, Q${j+1} (A–J, T/F, or blank):`,old);if(raw===null)return;const v=parser.responseToken(raw);if(!v.valid){alert('Unrecognized answer value. Use A–J, T, F, or leave blank.');return;}if(v.value===old)return;learner.answers[j]=v.value;state.edits.push({learner:learner.id,item:j+1,from:old,to:v.value});const d=state.data;d.invalidCells=d.learners.reduce((s,l)=>s+l.answers.filter(a=>!parser.responseToken(a).valid).length,0);d.blankCells=d.learners.reduce((s,l)=>s+l.answers.filter(a=>!a).length,0);d.warnings=d.warnings.filter(w=>!w.includes('unrecognized answer cell(s)')&&!w.includes('blank learner response(s)')&&!w.includes('manual response correction'));if(d.invalidCells)d.warnings.push(`${d.invalidCells} unrecognized answer cell(s). Please correct them.`);if(d.blankCells)d.warnings.push(`${d.blankCells} blank learner response(s); scored as incorrect.`);d.warnings.push(`${state.edits.length} manual response correction(s) in this session.`);state.analysis=null;$('tab-analysis').disabled=true;renderImport();scheduleWorkspaceSave();}
 
-function scoreOptionCounts(){
- if(!validAggregate())throw Error('Verify the option counts before analyzing.');
- const data=state.data,n=data.examineeCount,max=state.points.reduce((a,b)=>a+b,0);
- const perItem=data.optionCounts.map((counts,j)=>{
-  const options=Array.from({length:state.choiceCount},(_,i)=>String.fromCharCode(65+i));
-  const choices=Object.fromEntries(options.map(letter=>[letter,optionCount(counts[letter])]));
-  const sum=Object.values(choices).reduce((a,b)=>a+b,0),unanswered=n-sum;
-  if(unanswered)choices['Unanswered / other']=unanswered;
-  const correct=state.key[j].reduce((total,key)=>total+(choices[key]||0),0);
-  const p=state.points[j]>0?correct/n:null;
-  return {item:j+1,p,d:null,correct,choices,unanswered,aggregateOnly:true,optionCountsAvailable:true,
-    action:p===null?'Review':p<.20||p>.80?'Review':'More data needed',
-    reason:p===null?'This item has zero points and is excluded from scoring.':p<.20?'Few learners chose an accepted answer. Review the question, key and instruction.':p>.80?'Most learners selected an accepted answer; this may be appropriate for foundational knowledge.':'These answer-option totals show selection frequencies and difficulty only. They do not establish discrimination or reliability.'};
- });
- const correctPoints=perItem.reduce((sum,item,j)=>sum+item.correct*state.points[j],0);
- const possiblePoints=n*max,mean=correctPoints/n;
- return {aggregateOnly:true,optionCountsAvailable:true,total:max,mean,median:null,sd:null,mps:possiblePoints>0?correctPoints/possiblePoints*100:0,correctPoints,possiblePoints,passed:null,below:null,threshold:state.threshold,groupPercent:state.groupPercent,groupSize:0,totals:[],pct:[],perItem};
-}
 function scoreAggregate(){
- if(isOptionCounts())return scoreOptionCounts();
- const d=state.data,n=d.examineeCount,max=state.points.reduce((a,b)=>a+b,0);
- const perItem=d.correctCounts.map((num,j)=>{
-   const p=state.points[j]>0?num/n:null;
-   return {item:j+1,p,d:null,correct:num,choices:{},aggregateOnly:true,
-   action:p===null?'Review':(p<.20||p>.80?'Review':'More data needed'),
-   reason:p===null?'This item has zero points.':p<.20?'Few examinees answered correctly. Check the stem, accepted key, and instruction. Discrimination cannot be calculated from counts.':p>.80?'Most examinees answered correctly. This can be appropriate for foundational content; discrimination cannot be calculated from counts.':'This item has no item-level discrimination or distractor evidence. Difficulty alone is insufficient to recommend retaining, revising or discarding.'};
- });
- const mean=d.correctCounts.reduce((sum,c,j)=>sum+c/n*state.points[j],0);
- return {aggregateOnly:true,total:max,mean,median:null,sd:null,mps:mean/max*100,passed:null,below:null,threshold:state.threshold,groupPercent:state.groupPercent,groupSize:0,totals:[],pct:[],perItem};
+ return parser.scoreAggregate(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent);
 }
 function renderAggregateGrid(){const wrap=$('aggregateGrid');clear(wrap);if(!isAggregate())return;const d=state.data;
  if(isOptionCounts()){
@@ -537,30 +513,51 @@ function confirmExcelKeyReview(){
  if(!confirm('This workbook contains ambiguous or conflicting answer-key sources. Unlabeled rows were not accepted and conflicts were left blank. Verify the official answers in the Answer Key Editor.\n\nCurrent key: '+state.key.map((k,i)=>(i+1)+': '+k.join('/')).join(', ')+'\n\nOK confirms these teacher-verified answers. Cancel returns to the editor.'))return false;
  state.data.keyReviewConfirmation=key;scheduleWorkspaceSave();return true;
 }
-function performAnalysis(){if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;state.analysis=scoreAggregate();$('tab-analysis').disabled=false;switchView('analysis');return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
+function performAnalysis(){if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=scoreAggregate();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
  if(!confirmSourceScoring()){switchView('key');return;}
  if(state.manualMode==='full'&&state.data.blankCells>0&&!confirm(`${state.data.blankCells} response cells are blank and will count as incorrect. Continue to Item Analysis?`))return;
  try{state.analysis=parser.score(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent);$('tab-analysis').disabled=false;switchView('analysis');}
- catch(e){alert(e.message);}
+ catch(e){invalidateAnalysis();alert(e.message);}
+}
+function renderStatisticalDetails(a){
+ const box=$('statisticalDetails');clear(box);
+ box.append(el('p',{class:'subtle'},'Median: '+decimal(a.median)+' · Low: '+decimal(a.lowest)+' · High: '+decimal(a.highest)+' · Range: '+decimal(a.range)+' · Population variance: '+decimal(a.variance)));
+ box.append(el('p',{class:'subtle'},'KR-20: '+(a.reliability.interpretation||'Unavailable')+' · '+(a.reliability.reason||a.reliability.basis||'')));
+ if(a.proficiencyCounts)box.append(el('p',{class:'subtle'},'Learner proficiency: '+Object.entries(a.proficiencyCounts).map(([name,n])=>name+' '+n).join(' · ')));
+ if(state.linkedAssessment?.rows?.length){
+  try{
+   a.competencyMastery=parser.competencyMastery(a,state.points,state.linkedAssessment.rows,state.competencyMap);
+   const cm=a.competencyMastery;box.append(el('h3',{},'Competency mastery'));
+   box.append(el('p',{class:'subtle'},cm.unmapped+' scored item(s) unmapped; '+cm.excluded+' zero-weight item(s) excluded.'));
+   const table=el('table',{class:'detailtable'}),head=el('tr');for(const h of ['Competency','Items','Mastery','Interpretation'])head.append(el('th',{},h));table.append(head);
+   for(const c of cm.rows){const tr=el('tr');for(const v of [c.text,c.itemCount,percentText(c.mastery),c.interpretation||'Not assessed'])tr.append(el('td',{},v));table.append(tr);}box.append(table);
+  }catch(e){a.competencyMastery=null;box.append(el('p',{class:'notice'},'Competency mastery unavailable: '+e.message));}
+ }else{a.competencyMastery=null;box.append(el('p',{class:'subtle'},'Link a TOS and map items to compute competency mastery.'));}
+ const details=el('details'),summary=el('summary',{},'Statistical methodology and references');details.append(summary);
+ for(const [name,value] of Object.entries(a.methodology))if(name!=='references')details.append(el('p',{class:'subtle'},name+': '+value));
+ details.append(el('p',{class:'subtle'},'DL: 0–0.09 Very Difficult; >0.09–0.24 Difficult; >0.24–0.75 Average; >0.75–0.90 Easy; >0.90–1 Very Easy. Di: <0 negative; <0.20 poor; 0.20–<0.30 marginal; 0.30–<0.40 good; ≥0.40 very good.'));
+ details.append(el('p',{class:'subtle'},'KR-20: ≤0.50 questionable; >0.50–<0.60 revision indicated; 0.60–<0.70 somewhat low; 0.70–<0.80 good; 0.80–<0.90 very good; ≥0.90 excellent. Proficiency: 0/75/80/85/90%; mastery: 0/35/50/75/90%. Lower bounds inclusive.'));
+ for(const url of a.methodology.references){const p=el('p',{class:'subtle'}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},url);p.append(link);details.append(p);}box.append(details);
 }
 function renderAnalysis(){const a=state.analysis;if(!a)return;
- const cards=[{v:String(state.data.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'}];
+ const cards=[{v:String(state.data.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:decimal(a.kr20),l:'KR-20 (unweighted binary)'}];
  const sum=$('analysisSummary');clear(sum);cards.forEach(c=>{const card=el('div',{class:'metric'});card.append(el('strong',{},c.v),el('small',{},c.l));sum.append(card)});
  $('passCounts').textContent=a.aggregateOnly?'Option/correct counts do not reveal which answers belong to each learner. Individual passing rates and reliability are unavailable.':`${a.passed} reached ${a.threshold}% · ${a.below} below (${decimal(a.passed/state.data.examineeCount*100)}% passed)`;
  $('passThreshold').disabled=!!a.aggregateOnly;
  $('groupPercent').disabled=!!a.aggregateOnly;
- $('groupInfo').textContent=a.aggregateOnly?'Upper/lower groups require complete learner responses. The 27% setting does not apply to counts-only input.':`Top ${a.groupSize} and bottom ${a.groupSize} learners (${a.groupPercent}% each, rounded).${a.boundaryTies?' Boundary score ties: group membership uses original learner order.':''}`;
+ $('groupInfo').textContent=a.aggregateOnly?'Upper/lower groups require complete learner responses. The 27% setting does not apply to counts-only input.':`${a.groupPercent===27?'Kelley 27%':'Custom group fraction'}: ${a.groupSize} effective learners per tail.${!a.groupAvailable?' Discrimination unavailable (insufficient learners or identical scores).':a.boundaryTies?' Boundary ties share fractional membership; results are independent of row order.':''}`;
  $('countsFormula').textContent=a.aggregateOnly?`Class MPS = ${(a.correctPoints??a.mean*state.data.examineeCount).toFixed(2)} correct points ÷ ${(a.possiblePoints??a.total*state.data.examineeCount).toFixed(2)} possible points × 100 = ${decimal(a.mps)}%. This is the mean across all examinees, not a discrimination index.`:'';
  $('countsFormula').hidden=!a.aggregateOnly;
  $('analysisLimitations').textContent=a.optionCountsAvailable?'Difficulty and selection frequencies are calculated from option totals. Learner scores, passing rates, discrimination and reliability require individual responses. Multiple-mark response combinations cannot be inferred.':a.aggregateOnly?'Only difficulty and class mean can be estimated from legacy correct counts; distractors and learner-level statistics are unavailable.': 'Rule-based recommendations are advisory. Review each item, its question text when supplied, and the actual response distribution.';
+ renderStatisticalDetails(a);
  const counts={Retain:0,Revise:0,Review:0,Discard:0,'More data needed':0};a.perItem.forEach(i=>{counts[i.action]=(counts[i.action]||0)+1;});
  const summary=$('decisionSummary');clear(summary);
- for(const key of (a.aggregateOnly?['Review','More data needed']:['Retain','Revise','Review','Discard'])){const box=el('div',{class:'actionbox '+({Retain:'success',Review:'warning',Discard:'danger'}[key]||'')});box.append(el('b',{},counts[key]),el('span',{},key));summary.appendChild(box);}
+ for(const key of (a.aggregateOnly?['Review','More data needed']:['Retain','Revise','Review','More data needed'])){const box=el('div',{class:'actionbox '+({Retain:'success',Review:'warning',Discard:'danger'}[key]||'')});box.append(el('b',{},counts[key]),el('span',{},key));summary.appendChild(box);}
  const tbody=$('itemTable').querySelector('tbody');clear(tbody);
  const filter=$('actionFilter').value;
  a.perItem.filter(i=>filter==='All'||(filter==='attention'?i.action!=='Retain'&&i.action!=='More data needed':i.action===filter)).forEach(i=>{
  const tr=el('tr',{tabindex:'0',role:'button','aria-label':`Inspect item ${i.item}`});
- for(const v of [i.item,i.p===null?'N/A':decimal(i.p),i.d===null?'N/A':decimal(i.d),i.correct, i.action]){
+ for(const v of [i.item,i.p===null?'N/A':decimal(i.p)+' · '+i.difficulty,i.d===null?'N/A':decimal(i.d)+' · '+i.discrimination,i.p===null?'N/A':i.correct, i.action]){
  const td=el('td',{class:typeof v==='string'&&['Retain','Revise','Review','Discard'].includes(v)?`chip ${v}`:''},v);tr.appendChild(td);}
  tr.addEventListener('click',()=>showItem(i));tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showItem(i);}});tbody.appendChild(tr);
  });
@@ -569,12 +566,19 @@ function renderAnalysis(){const a=state.analysis;if(!a)return;
 function showItem(item){$('inspectTitle').textContent=`Item ${item.item} — ${item.action}`;
  $('inspectSub').textContent=`Difficulty ${item.p===null?'N/A':decimal(item.p)} · Discrimination ${item.d===null?'N/A':decimal(item.d)}`;
  const body=$('inspectBody');clear(body);
- if(!item.aggregateOnly && state.analysis.groupSize){body.appendChild(el('p',{class:'subtle'},`Upper group: ${item.upperCorrect}/${state.analysis.groupSize} correct · Lower group: ${item.lowerCorrect}/${state.analysis.groupSize} correct · ${state.groupPercent}% group setting`));}
+ if(!item.aggregateOnly&&item.d!==null){body.appendChild(el('p',{class:'subtle'},`Upper group: ${decimal(item.upperCorrect)}/${state.analysis.groupSize} effective correct · Lower group: ${decimal(item.lowerCorrect)}/${state.analysis.groupSize} effective correct · ${state.groupPercent}% group setting`));}
  const paperQuestion=globalThis.ItemBloomPaperParser.uniqueQuestion(state.paper?.questions,item.item);
  if(!paperQuestion&&state.paper?.questions?.some(q=>q.number===item.item))body.append(el('p',{class:'notice'},'Conflicting test-paper numbers: review the parsed questions before linking this item.'));
  if(paperQuestion){const paper=el('div',{class:'ib-paper-in-inspect'});paper.append(el('h3',{},`Question ${item.item}`),el('p',{},paperQuestion.stem||'Stem not extracted'));for(const [letter,choice] of Object.entries(paperQuestion.options||{}))paper.appendChild(el('p',{},`${letter}. ${choice}`));body.appendChild(paper);}
  const p=el('p',{class:'detailtext'},item.reason);body.appendChild(p);
- if(state.linkedAssessment?.rows?.length){const label=el('label',{class:'ib-competency-chooser'},'Learning competency: '),sel=el('select');sel.append(el('option',{value:''},'Not mapped'));state.linkedAssessment.rows.forEach((row,i)=>{const opt=el('option',{value:String(i)},`${i+1}. ${row.text.slice(0,90)}`);sel.append(opt);});sel.value=state.competencyMap[item.item-1]===undefined?'':String(state.competencyMap[item.item-1]);sel.addEventListener('change',()=>{state.competencyMap[item.item-1]=sel.value===''?undefined:Number(sel.value);scheduleWorkspaceSave();});label.append(sel);body.append(label);}
+ if(state.linkedAssessment?.rows?.length){const label=el('label',{class:'ib-competency-chooser'},'Learning competency: '),sel=el('select');sel.append(el('option',{value:''},'Not mapped'));state.linkedAssessment.rows.forEach((row,i)=>{const opt=el('option',{value:String(i)},`${i+1}. ${row.text.slice(0,90)}`);sel.append(opt);});sel.value=state.competencyMap[item.item-1]===undefined?'':String(state.competencyMap[item.item-1]);sel.addEventListener('change',()=>{state.competencyMap[item.item-1]=sel.value===''?undefined:Number(sel.value);renderStatisticalDetails(state.analysis);scheduleWorkspaceSave();});label.append(sel);body.append(label);}
+ if(item.options?.length){
+  body.append(el('h3',{},'Option effectiveness'));
+  const table=el('table',{class:'detailtable'}),head=el('tr');
+  for(const h of ['Option','Selected','Frequency','Upper %','Lower %','Signed Di','Review'])head.append(el('th',{},h));table.append(head);
+  for(const o of item.options){const tr=el('tr');for(const v of [o.option+(o.accepted?' (key)':''),o.count,percentText(o.frequency),percentText(o.upperFrequency),percentText(o.lowerFrequency),decimal(o.d),o.flags.join('; ')||'—'])tr.append(el('td',{},v));table.append(tr);}body.append(table);
+  if(item.multipleCount)body.append(el('p',{class:'subtle'},'Multiple selections are counted once per selected option; frequencies may sum above 100%. Exact response combinations are listed separately.'));
+ }
  if(item.aggregateOnly){
   body.appendChild(el('p',{class:'subtle'},`Correct answers: ${item.correct} of ${state.data.examineeCount}.`));
   if(!item.optionCountsAvailable){body.appendChild(el('p',{class:'subtle'},'No answer-option distribution exists in this legacy correct-count record.'));$('itemDialog').showModal();return;}
