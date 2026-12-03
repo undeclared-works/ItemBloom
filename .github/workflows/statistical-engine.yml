@@ -1,0 +1,20 @@
+name: Beta 12 statistical engine
+on:
+  push:
+    branches: [beta12-statistical-engine]
+  pull_request:
+    paths:
+      - 'item-analysis/**'
+      - 'tests/statistical-engine.test.cjs'
+      - '.github/workflows/statistical-engine.yml'
+permissions:
+  contents: read
+jobs:
+  statistical:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/statistical-engine.test.cjs
