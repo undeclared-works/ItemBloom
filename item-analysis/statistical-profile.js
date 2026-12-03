@@ -37,7 +37,8 @@ const rationale={
 for(const [key,value] of Object.entries(rationale))info[key].rationale=value;
 info.difficulty.links.push(['University of Illinois — item difficulty and discrimination',illinois],['University of Washington — interpretation cautions',washington]);
 info.group.links.push(['Follow-up research — limitations of 27% groups',kelleyNote]);
-info.proficiency.links.push(['PIDS (2025) — assessment review and standard setting',pids]);
+info.proficiency.links.push(['DepEd Order 024, s. 2022 — BEDP 2030, Table 11','https://www.deped.gov.ph/wp-content/uploads/2022/05/DO_s2022_024.pdf'],['PSA OpenSTAT — DepEd-sourced proficiency and achievement categories','https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__3I__G04/0013I3C0411.px/'],['PIDS (2025) — assessment review and standard setting',pids]);
+info.mastery.links.push(['PSA OpenSTAT — DepEd-sourced achievement categories','https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__3I__G04/0013I3C0411.px/']);
 info.mastery.links.push(['PIDS (2025) — assessment review and standard setting',pids]);
 const recommendedFramework=[
  {title:'Whole-class difficulty computation — CTT',basis:'Classical Test Theory; observed proportion correct',why:rationale.difficulty,limitation:'This differs from the training worked example, which uses the combined upper/lower group: (U+L)/T. Both are valid for their stated populations. Whole-class p and tail-only p need not agree. Do not compare or combine results without stating the method.',source:training,links:[['University of Illinois — item analysis',illinois]]},
