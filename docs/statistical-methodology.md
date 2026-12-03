@@ -46,3 +46,5 @@ A separately calculated Python reference using the teacher-supplied Sapphire wor
 
 ### Reference-link acceptance
 The original NAT Annex E URL could not be reopened through the web verification service; it remains a historical citation, not a confirmed current endpoint. Supplementary official DepEd Order 024 s.2022 (Table 11) and PSA OpenSTAT (DepEd-sourced categories) links are included. Browser acceptance verifies the anchor destination, visible control, and new-tab navigation with a locally fulfilled response (not external website uptime); it does not depend on a typographic dash or external network availability. No statistical computations or thresholds changed.
+
+Root cause confirmed by the failed DOM check: the text-only element factory converts a DOM node passed as its third argument into a string. About reference containers now append the anchor as an actual DOM child; both ordinary methodology and combined-framework panels are covered. No formula changes.
