@@ -35,4 +35,8 @@ test('Linked TOS identity, official header, four signatories and notes preferenc
  const bytes=o.docx(bundle),sheet=o.xlsx(bundle);ok(bytes.length>1000);ok(sheet.length>1000);
  analysis.scope.sections[0].name='Emerald';eq(r.build(analysis,s).meta.section,'Emerald');
 });
+test('Active preset and competency response evidence flow into exports; adjusted group visible',()=>{
+ const {analysis,s}=fixture('aggregate'),bundle=r.build(analysis,s,{includeNotes:true});eq(bundle.meta.interpretationPreset,'GADGET 2022 — user-supplied Di/DL ranges');const html=r.html(bundle);ok(html.includes('Proficiency (response %)'));ok(html.includes('Correct responses'));ok(html.includes('Class proficiency (MPS)'));ok(html.includes('MELCS SUM not yet verified'));ok(html.includes('91%'));ok(!html.includes('KR-20'));const x=unzip(o.docx(bundle));ok(x['word/document.xml'].includes('GADGET 2022'));const y=unzip(o.xlsx(bundle));ok(y['xl/worksheets/sheet1.xml'].includes('GADGET 2022'));
+ const full=fixture('full'),adj=a.evaluate(p,{...full.s,groupSizeOverride:2},[{id:'s',name:'Sapphire',snapshot:full.s}]);ok(r.html(r.build(adj,full.s)).includes('Adjusted group size per tail: 2'));
+});
 console.log('Formal report acceptance: '+count+' scenarios, '+checks+' assertions passed.');

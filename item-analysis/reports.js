@@ -67,7 +67,7 @@ function interventionPlan(a,snapshot,settings={}){
  return {key,threshold,rows,stale:!!settings.plan&&settings.plan.key!==key};
 }
 function reviewEvidence(i){
- return (i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight')).join('; ');
+ return [i.d!==null?'Di '+fmt(i.d)+' — '+i.discrimination:'',...(i.flags||[]).filter(f=>!f.includes('unavailable')&&!f.startsWith('Zero-weight'))].filter(Boolean).join('; ');
 }
 function build(a,snapshot,settings={},selected=order){
  if(!a||!Array.isArray(a.perItem)||!finite(a.mps)||!finite(a.mean)||!a.methodology)throw Error('Run a valid analysis first.');
@@ -80,7 +80,8 @@ function build(a,snapshot,settings={},selected=order){
  const masteryNote='Weighted mastery = earned mapped points ÷ possible mapped points × 100. '+interpretation.mastery+' Response percentage = sum of correct responses ÷ (mapped scored items × examinees) × 100. Proficiency of response percentage: '+interpretation.proficiency+' '+interpretation.reference;
  const proficiencyNote='Proficiency: '+interpretation.proficiency+' '+interpretation.reference+' The criterion threshold is separate.';
  const add=r=>{if(selected.includes(r.id)&&avail[r.id].available)reports.push(r);};
- const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',pct(a.mps)],['Class proficiency (MPS)',a.classProficiency]];
+ const proficiencyBasis=a.profile?.preset==='custom'?'Teacher-defined custom proficiency bands':'2026–2027 Item Analysis HTML (GADGET MELCS SUM not yet verified)';
+ const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',pct(a.mps)],['Class proficiency (MPS)',a.classProficiency],['Proficiency interpretation basis',proficiencyBasis]];
  if(meta.enrolled!==undefined)metrics.unshift(['Enrolled learners',meta.enrolled],['Participation rate',pct(a.examineeCount/meta.enrolled*100)]);
  if(full)for(const [k,label] of [['median','Median'],['lowest','Lowest score'],['highest','Highest score'],['range','Range'],['variance','Population variance'],['sd','Population standard deviation']])if(finite(a[k]))metrics.push([label,round(a[k])]);
  if(full&&finite(a.passed))metrics.push(['Criterion threshold',pct(a.threshold)],['Meeting criterion',a.passed],['Below criterion',a.below],['Percentage meeting criterion',pct(a.passed/a.examineeCount*100)]);
@@ -90,11 +91,11 @@ function build(a,snapshot,settings={},selected=order){
  const cm=a.competencyMastery;
  if(avail.mastery.available){
   const all=cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index);
-  add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,pct(c.responsePercentage),c.responseProficiency,pct(c.mastery),c.interpretation])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'. Excluded zero-weight items: '+cm.excluded+'.'])],[masteryNote,...notesSmall]));
+  add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,pct(c.responsePercentage),c.responseProficiency,pct(c.mastery),c.interpretation])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'. Excluded zero-weight items: '+cm.excluded+'. Proficiency interpretation basis: '+proficiencyBasis+'.'])],[masteryNote,...notesSmall]));
  }
  const hasActions=scored.some(i=>i.action!=='More data needed'),ih=['Item',...(hasMapping?['Competency']:[]),'Correct','DL','Difficulty',...(di?['Di','Discrimination']:[]),...(hasActions?['Suggested action']:[])];
  const ir=scored.map(i=>[i.item,...(hasMapping?[rows[map[i.item-1]]?.text||'']:[]),i.correct,round(i.p),i.difficulty,...(di?[round(i.d),i.discrimination||'']:[]),...(hasActions?[i.action==='More data needed'?'':i.action]:[])]);
- add(doc('items',[section('Scored items',table(ih,ir),[scored.length+' scored item(s) of '+a.perItem.length+'. Teacher confirms final item decisions.'])],[dlNote,...(di?[diNote]:[]),...notesSmall]));
+ add(doc('items',[section('Scored items',table(ih,ir),[scored.length+' scored item(s) of '+a.perItem.length+'. Teacher confirms final item decisions.',...(di?['Examinees: '+a.examineeCount+' · nominal upper/lower group: '+a.groupPercent+'% ('+a.nominalGroupSize+') · '+(a.groupSizeOverride!=null?'Adjusted':'Effective')+' group size per tail: '+a.groupSize+'.']:[])])],[dlNote,...(di?[diNote]:[]),...notesSmall]));
  if(options){
   const head=['Item','Option','Accepted answer','Selections','Selection %',...(di?['Option Di']:[]),'Review flags'];
   const data=scored.flatMap(i=>i.options.map(o=>[i.item,o.option,o.accepted?'Yes':'No',o.count,pct(o.frequency),...(di?[round(o.d)]:[]),(o.flags||[]).join('; ')]));

@@ -49,4 +49,10 @@ test('Direct managed section survives backup and restores independently',()=>{
  const record={metadata:{id:'a',itemCount:3,learnerCount:2},snapshot:{...A,attachedSections:[s],scopeIds:['s']}},restored=backup.decode(backup.exportWorkspace(record)).record;
  eq(restored.snapshot.attachedSections[0].managed,true);eq(restored.snapshot.scopeIds,['s']);near(api.evaluate(parser,restored.snapshot,restored.snapshot.attachedSections).mps,50);
 });
+test('Pooled population uses adjusted tail count, section summaries do not reuse it',()=>{
+ const base={...A,statisticalProfile:{preset:'gadget-supplied'},groupSizeOverride:2};
+ const p=api.evaluate(parser,base,[section('A',A),section('B',B)]);eq(p.nominalGroupSize,1);eq(p.groupSize,2);eq(p.scope.examinees,5);
+ reject(()=>api.evaluate(parser,base,[section('A',A)]));
+ const m=api.evaluate(parser,base,[section('A',A),section('C',C)]);eq(m.aggregateOnly,true);eq(m.groupAvailable,false);
+});
 console.log('Unified assessment acceptance: '+scenarios+' scenarios, '+checks+' assertions passed.');

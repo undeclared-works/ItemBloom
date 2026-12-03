@@ -7,7 +7,7 @@ function reject(fn){let failed=false;try{fn();}catch{failed=true;}if(!failed)thr
 function test(name,fn){fn();scenarios++;console.log('PASS '+name);}
 function score(rows,o={}){
  const k=o.k??rows[0]?.length??2;
- return api.score({itemCount:k,examineeCount:o.N??rows.length,invalidCells:o.invalid??0,learners:rows.map(answers=>({answers}))},o.key??Array.from({length:k},()=>['A']),o.points??Array(k).fill(1),o.threshold??70,o.modes??Array(k).fill('any'),o.choices??Array(k).fill(4),o.group??27);
+ return api.score({itemCount:k,examineeCount:o.N??rows.length,invalidCells:o.invalid??0,learners:rows.map(answers=>({answers}))},o.key??Array.from({length:k},()=>['A']),o.points??Array(k).fill(1),o.threshold??70,o.modes??Array(k).fill('any'),o.choices??Array(k).fill(4),o.group??27,{profile:o.profile,groupSizeOverride:o.adjusted??null});
 }
 const balanced=[['A','A'],['A','B'],['B','A'],['B','B']];
 test('Whole-class DL and descriptive statistics including zero',()=>{
@@ -18,7 +18,7 @@ test('Difficulty boundaries and whole-class denominator',()=>{
  const a=score(Array.from({length:100},(_,i)=>[i<p?'A':'B',i<50?'A':'B']));near(a.perItem[0].p,p/100);eq(a.perItem[0].difficulty,label);}
 });
 test('Discrimination interpretation boundaries',()=>{
- for(const [d,label] of [[-1,'Poor — negative'],[-.001,'Poor — negative'],[0,'Poor'],[.199999,'Poor'],[.2,'Marginal'],[.29999,'Marginal'],[.3,'Good'],[.39999,'Good'],[.4,'Very good'],[1,'Very good']])eq(api.classifyDiscrimination(d),label);
+ for(const [d,label] of [[-1,'Poor — negative'],[-.001,'Poor — negative'],[0,'Poor'],[.199999,'Poor'],[.2,'Marginal'],[.29999,'Marginal'],[.3,'Good'],[.39999,'Good'],[.4,'Very good'],[1,'Very good']])eq(api.classifyDiscrimination(d,{preset:'legacy-v1'}),label);
 });
 test('Kelley nominal group sizes',()=>{
  for(const [n,g] of [[1,0],[2,1],[3,1],[9,2],[10,3],[20,5],[30,8],[33,9],[38,10],[40,11],[100,27]])eq(score(Array.from({length:n},(_,i)=>[i%2?'A':'B','A'])).groupSize,g);
@@ -86,6 +86,28 @@ test('Aggregate validation rejects invalid and unsupported input',()=>{
 });
 test('Source records remain unchanged; serializable output',()=>{
  const data={itemCount:2,examineeCount:4,learners:balanced.map(answers=>({answers:[...answers]})),invalidCells:0};const before=JSON.stringify(data);
- const a=api.score(data,[['A'],['A']],[1,1],70,['any','any'],[4,4]);eq(JSON.stringify(data),before);eq(JSON.parse(JSON.stringify(a)).methodology.version,'1.0.0');
+ const a=api.score(data,[['A'],['A']],[1,1],70,['any','any'],[4,4]);eq(JSON.stringify(data),before);eq(JSON.parse(JSON.stringify(a)).methodology.version,'1.1.0');
+});
+test('Supplied GADGET discrimination boundaries and advisory decisions',()=>{
+ for(const [d,label,action] of [[-1,'Poor','Reject'],[0,'Poor','Reject'],[.10,'Poor','Reject'],[.109999,'Poor','Reject'],[.11,'Marginal','Revise'],[.19,'Marginal','Revise'],[.20,'Reasonably Good','Improve'],[.29,'Reasonably Good','Improve'],[.30,'Satisfactory Good','Retain'],[.39,'Satisfactory Good','Retain'],[.40,'Very Good','Retain'],[1,'Very Good','Retain']]){
+  eq(api.classifyDiscrimination(d),label);eq(api.profiles.decision(d),action);
+ }
+ const a=score([['B','A','A'],['B','A','A'],['A','B','B'],['A','B','B']]);eq(a.perItem[0].action,'Reject');eq(a.perItem[0].flags.some(f=>f.startsWith('Negative')),true);eq(a.perItem.length,3);
+});
+test('DL continuous boundaries and 96–100% extension, legacy preserved',()=>{
+ for(const [p,label] of [[.09999,'Very Difficult'],[.1,'Difficult'],[.24999,'Difficult'],[.25,'Average'],[.75999,'Average'],[.76,'Easy'],[.90999,'Easy'],[.91,'Very Easy'],[.95,'Very Easy'],[.96,'Very Easy'],[1,'Very Easy']])eq(api.classifyDifficulty(p),label);
+ eq(api.classifyDifficulty(.095,{preset:'legacy-v1'}),'Difficult');eq(api.classifyDifficulty(.095),'Very Difficult');
+ const rows=Array.from({length:1000},(_,i)=>[i<905?'A':'B','A']);eq(score(rows).perItem[0].difficulty,'Easy');
+});
+test('Manual adjusted group count 100/27/32 and invalid sizes',()=>{
+ const rows=Array.from({length:100},(_,i)=>[i<50?'A':'B',i<30?'A':'B']);const a=score(rows,{adjusted:32});eq(a.examineeCount,100);eq(a.nominalGroupSize,27);eq(a.groupSize,32);eq(a.groupSizeOverride,32);near(a.perItem[0].d,1);reject(()=>score(rows,{adjusted:51}));reject(()=>score(rows,{adjusted:0}));reject(()=>score(rows,{adjusted:2.5}));eq(score(rows).groupSize,27);
+});
+test('Custom cutoffs, exact class PL and competency response percentage independent of weighted mastery',()=>{
+ const custom={preset:'custom',cutoffs:{difficulty:[10,30,70,90],discrimination:[.05,.15,.25,.35],mastery:[30,45,65,85],proficiency:[60,70,80,90]}};
+ eq(api.classifyDiscrimination(.16,custom),'Reasonably Good');eq(api.classifyDifficulty(.25,custom),'Difficult');
+ const a=api.scoreAggregate({entryMode:'aggregate',itemCount:2,examineeCount:10,correctCounts:[10,2]},null,[1,3],70,null,[4,4],27,{profile:custom});
+ near(a.mps,40);eq(a.classProficiency,'Below Basic');const c=api.competencyMastery(a,[1,3],[{id:'c',text:'Skill'}],[0,0]).rows[0];eq(c.correctResponses,12);eq(c.possibleResponses,20);near(c.responsePercentage,60);eq(c.responseProficiency,'Developing');near(c.mastery,40);eq(c.interpretation,'Moving Towards Mastery');
+ const b=api.scoreAggregate({entryMode:'aggregate',itemCount:1,examineeCount:20,correctCounts:[17]},null,[1],70,null,[4]);eq(b.classProficiency,'Proficient');
+ reject(()=>api.profiles.normalize({...custom,cutoffs:{...custom.cutoffs,difficulty:[10,10,70,90]}}));reject(()=>api.profiles.normalize({preset:'unknown'}));
 });
 console.log('Statistical acceptance: '+scenarios+' scenarios, '+checks+' assertions passed.');
