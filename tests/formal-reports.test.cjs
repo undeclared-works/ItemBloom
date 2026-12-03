@@ -10,7 +10,7 @@ function fixture(kind){
  else if(kind==='option-counts')d.optionCounts=[{A:3,B:1},{A:2,B:2},{A:1,B:3}];
  else{d.learners.forEach((l,i)=>l.answers=[['A','A','A'],['A','B','A'],['A','A','B'],['B','B','B']][i]);a.validateSectionDraft(p,d,4);}
  const key=kind==='aggregate'?[[],[],[]]:[['A'],['A'],['A']];
- const s={data:d,key,originalKey:key,points:[1,1,1],modes:['any','any','any'],choiceCount:4,threshold:70,groupPercent:27,linkedAssessment:{id:'manual-1',manual:true,title:'Exam <sample>',total:3,rows:[{id:'a',text:'Competency A'},{id:'b',text:'Competency B'}]},competencyMap:[0,1,1],sectionsText:'Sapphire',view:'analysis'};
+ const s={data:d,key,originalKey:key,statisticalProfile:{preset:'gadget-supplied'},points:[1,1,1],modes:['any','any','any'],choiceCount:4,threshold:70,groupPercent:27,linkedAssessment:{id:'manual-1',manual:true,title:'Exam <sample>',total:3,rows:[{id:'a',text:'Competency A'},{id:'b',text:'Competency B'}]},competencyMap:[0,1,1],sectionsText:'Sapphire',view:'analysis'};
  const analysis=a.evaluate(p,s,[{id:'s',name:'Sapphire',snapshot:s}]);return {analysis,s:{...s,reportLearnerSections:[s]}};
 }
 function unzip(bytes){const out={},v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let offset=0;while(v.getUint32(offset,true)===0x04034b50){const crc=v.getUint32(offset+14,true),length=v.getUint32(offset+18,true),nl=v.getUint16(offset+26,true),ex=v.getUint16(offset+28,true),name=new TextDecoder().decode(bytes.slice(offset+30,offset+30+nl)),start=offset+30+nl+ex,data=bytes.slice(start,start+length);eq(o.crc(data),crc);out[name]=new TextDecoder().decode(data);offset=start+length;}eq(v.getUint32(offset,true),0x02014b50);return out;}
@@ -36,7 +36,7 @@ test('Linked TOS identity, official header, four signatories and notes preferenc
  analysis.scope.sections[0].name='Emerald';eq(r.build(analysis,s).meta.section,'Emerald');
 });
 test('Active preset and competency response evidence flow into exports; adjusted group visible',()=>{
- const {analysis,s}=fixture('aggregate'),bundle=r.build(analysis,s,{includeNotes:true});eq(bundle.meta.interpretationPreset,'GADGET 2022 — user-supplied Di/DL ranges');const html=r.html(bundle);ok(html.includes('Proficiency (response %)'));ok(html.includes('Correct responses'));ok(html.includes('Class proficiency (MPS)'));ok(html.includes('MELCS SUM not yet verified'));ok(html.includes('91%'));ok(!html.includes('KR-20'));const x=unzip(o.docx(bundle));ok(x['word/document.xml'].includes('GADGET 2022'));const y=unzip(o.xlsx(bundle));ok(y['xl/worksheets/sheet1.xml'].includes('GADGET 2022'));
+ const {analysis,s}=fixture('aggregate'),bundle=r.build(analysis,s,{includeNotes:true});eq(bundle.meta.interpretationPreset,'GADGET 2022 — user-supplied Di/DL ranges');const html=r.html(bundle);ok(html.includes('Proficiency (response %)'));ok(html.includes('Correct responses'));ok(html.includes('Class proficiency (MPS)'));ok(html.includes('historical preset'));ok(html.includes('91%'));ok(!html.includes('KR-20'));const x=unzip(o.docx(bundle));ok(x['word/document.xml'].includes('GADGET 2022'));const y=unzip(o.xlsx(bundle));ok(y['xl/worksheets/sheet1.xml'].includes('GADGET 2022'));
  const full=fixture('full'),adj=a.evaluate(p,{...full.s,groupSizeOverride:2},[{id:'s',name:'Sapphire',snapshot:full.s}]);ok(r.html(r.build(adj,full.s)).includes('Adjusted group size per tail: 2'));
 });
 console.log('Formal report acceptance: '+count+' scenarios, '+checks+' assertions passed.');

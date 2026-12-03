@@ -29,3 +29,6 @@ Only changes explicitly saved in main Settings establish reusable school, signat
 
 ## Statistical interpretation presets
 New records default to the teacher-supplied GADGET Di/DL profile; historical records retain legacy interpretation unless explicitly changed. Shared Settings supports GADGET, legacy, and custom four-cutoff profiles; assessment Settings permits a verified manual adjusted group size. Computation and interpretation are shown on screen, including nominal/effective group counts, numerator/denominator, competency response percentage and weighted mastery. Final reports carry the selected preset, actual group counts where available, and a provisional PL-source label; formula notes remain optional. Exact MELCS SUM formulas and adjusted-group rule are still pending workbook inspection. No automatic rejection/deletion.
+
+### DepEd-first interpretation and About panels
+Methodology 1.2.0 defaults to BEA proficiency/achievement and facility reporting bands, with research-supported signed Di recommendations and separate BEA reporting bins. The reference panel in Settings exposes formula, cutoff values, source titles/links, and limitations. Local criterion and intervention thresholds are labeled local, not official requirements. References remain optional in printed reports.

@@ -28,6 +28,6 @@ test('New TOS defaults disregard last encoded Bloom quotas; placement alone is r
 });
 test('Explicit statistical preset persisted; invalid custom profile rejected',()=>{
  const custom={preset:'custom',cutoffs:{difficulty:[10,25,76,91],discrimination:[.11,.2,.3,.4],mastery:[35,50,75,90],proficiency:[75,80,85,90]}};
- eq(s.read({}, {},base).statisticalProfile,{preset:'gadget-supplied'});const next=s.merge({}, {},base,{statisticalProfile:custom});eq(s.read(next,{},base).statisticalProfile,custom);let rejected=false;try{s.merge(next,{},base,{statisticalProfile:{preset:'custom',cutoffs:{}}})}catch{rejected=true;}ok(rejected);
+ eq(s.read({}, {},base).statisticalProfile,{preset:'deped-bea'});const next=s.merge({}, {},base,{statisticalProfile:custom});eq(s.read(next,{},base).statisticalProfile,custom);let rejected=false;try{s.merge(next,{},base,{statisticalProfile:{preset:'custom',cutoffs:{}}})}catch{rejected=true;}ok(rejected);
 });
 console.log('Shared defaults acceptance: '+scenarios+' scenarios, '+checks+' assertions passed.');
