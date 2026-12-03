@@ -45,8 +45,8 @@ async function restoreLegacyHeader(){
  try{const next=await requestTOS('read',l.id);if(generation!==workspaceGeneration||state.linkedAssessment!==l||!next||next.id!==l.id||next.total!==l.total||next.grade!==l.grade||next.subject!==l.subject||next.section!==l.section||JSON.stringify(next.itemNumbers)!==JSON.stringify(l.itemNumbers)||JSON.stringify(next.rows)!==JSON.stringify(l.sourceRows||l.rows))return;
   state.linkedAssessment={...l,header:next.header,logoData:next.logoData,reportHeaderVersion:next.reportHeaderVersion};
   // Do not remap or alter the original assessment. Persist only a recovered header.
-  if(!loadingWorkspace)scheduleWorkspaceSave();
- }catch{}
+  if(!loadingWorkspace)scheduleWorkspaceSave();return true;
+ }catch{}return false;
 }
 
 function sectionsDisplay(text){
@@ -141,7 +141,7 @@ async function loadWorkspace(id){
  if(!record)throw Error('Saved Item Analysis record not found.');
  const a=record.snapshot;setCSV(a.data,true);workspaceId=record.metadata.id;workspaceBaseline=record.baseline;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
  state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};state.attachedSections=a.attachedSections||[];state.scopeIds=(a.scopeIds||[]).filter(id=>id===workspaceId||state.attachedSections.some(s=>s.id===id));state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText||state.linkedAssessment?.section||'';state.undo=[];state.redo=[];state.analysis=null;
- $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();await restoreLegacyHeader();renderPaperPreview();if(a.view==='analysis'&&((isAggregate()?validAggregate():validKey())||state.scopeIds.length&&!state.scopeIds.includes(workspaceId)))performAnalysis();
+ $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();const restoredHeader=await restoreLegacyHeader();if(restoredHeader){loadingWorkspace=false;scheduleWorkspaceSave();loadingWorkspace=true;}renderPaperPreview();if(a.view==='analysis'&&((isAggregate()?validAggregate():validKey())||state.scopeIds.length&&!state.scopeIds.includes(workspaceId)))performAnalysis();
  }finally{loadingWorkspace=false;}
 }
 
@@ -444,7 +444,7 @@ async function chooseAssessment(id){
  if(!id){if(state.linkedAssessment&&!confirm('Disconnect the assessment profile and remove its competency mapping? Existing TOS and section source records remain unchanged.')){$('linkedAssessment').value=old;return;}state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];invalidateAnalysis();scheduleWorkspaceSave();renderImport();return;}
  try{const detail=await requestTOS('read',id);if(generation!==workspaceGeneration)return;if(detail.total!==state.data.itemCount)throw Error('Item count differs.');const mapping=assessment.mappingFromTOS(detail);
  if(!confirm('Use '+detail.title+' and its exact item placements? Verify that this is the examination actually administered. Existing competency mapping will be replaced; original TOS is unchanged.')){$('linkedAssessment').value=old;return;}
- if(!state.sectionsText.trim()&&detail.section&&!state.attachedSections.some(s=>s.name.trim().toLowerCase()===detail.section.trim().toLowerCase())){state.sectionsText=detail.section;$('analysisSections').value=state.sectionsText;}state.linkedAssessment=detail;state.competencyMap=mapping.map;state.bloomMap=mapping.bloom;invalidateAnalysis();scheduleWorkspaceSave();renderImport();$('linkedAssessmentNotice').textContent='Connected to '+detail.title+' · exact competency and Bloom placements copied.';
+ if(!state.sectionsText.trim()&&detail.section&&!state.attachedSections.some(s=>s.name.trim().toLowerCase()===detail.section.trim().toLowerCase()))$('analysisSections').value=detail.section;state.linkedAssessment=detail;state.competencyMap=mapping.map;state.bloomMap=mapping.bloom;invalidateAnalysis();scheduleWorkspaceSave();renderImport();$('linkedAssessmentNotice').textContent='Connected to '+detail.title+' · exact competency and Bloom placements copied.';
  }catch(ex){$('linkedAssessment').value=old;$('linkedAssessmentNotice').textContent='Unable to link: '+ex.message;}
 }
 function editCompetencies(){
