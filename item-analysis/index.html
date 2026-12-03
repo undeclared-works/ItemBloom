@@ -41,8 +41,8 @@
   <section id="analysisView" class="view hide"><div class="inline-top"><div><h2>Item Analysis Overview</h2><p class="subtle">Current assessment only · Summary from the imported learner responses.</p></div><div class="ib-inline-actions"><button class="primary" id="openReports" type="button">Reports / Print / Export</button><button class="light" id="backKey">✎ Answer Key</button></div></div>
     <div class="summary" id="analysisSummary"></div>
      <div id="statisticalDetails" class="subtle"></div>
-    <div class="analysiscontrols"><label>Criterion-referenced threshold <input type="number" id="passThreshold" value="70" min="0" max="100" step="0.1">%</label><span class="subtle" id="passCounts"></span></div>
-    <div class="analysiscontrols ib-groups-setting"><label>Upper / lower group size <input type="number" id="groupPercent" value="27" min="1" max="50" step="1" aria-describedby="groupInfo">% each</label><span class="subtle" id="groupInfo">Recommended: 27% of examinees in each group. Change to recalculate discrimination.</span></div>
+    <div class="analysiscontrols"><input type="hidden" id="passThreshold" value="70"><span class="subtle" id="passCounts"></span></div>
+    <div class="analysiscontrols ib-groups-setting"><input type="hidden" id="groupPercent" value="27"><span class="subtle" id="groupInfo"></span></div>
     <p class="notice info" id="countsFormula" hidden></p><div class="action-summary" id="decisionSummary"></div>
     <div class="inline-top"><h3>Item recommendations</h3><label>View <select id="actionFilter"><option value="attention">Needs attention</option><option value="All">All items</option><option>Retain</option><option>Revise</option><option>Review</option><option>More data needed</option></select></label></div>
     <div class="gridwrap"><table id="itemTable"><thead><tr><th>Item</th><th>Difficulty</th><th>Discrimination</th><th>Correct</th><th>Suggested action</th></tr></thead><tbody></tbody></table></div>
