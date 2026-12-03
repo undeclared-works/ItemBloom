@@ -1,0 +1,102 @@
+/* Shared assessment profile and data-aware section analysis. Local only. */
+(function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;root.ItemBloomAssessment=api;})(globalThis,()=>{
+'use strict';
+const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+const levels=['Remembering','Understanding','Applying','Analyzing','Evaluating','Creating'];
+const clone=x=>JSON.parse(JSON.stringify(x));
+function mappingFromTOS(tos){
+ const n=tos?.total,rows=tos?.rows,mat=tos?.itemNumbers;
+ check(integer(n,1,500)&&Array.isArray(rows)&&rows.length>0&&rows.length<=100,'Invalid TOS dimensions.');
+ check(new Set(rows.map(r=>r.id)).size===rows.length&&rows.every(r=>typeof r.id==='string'&&r.id&&typeof r.text==='string'&&r.text.trim()),'Invalid TOS competencies.');
+ check(Array.isArray(mat)&&mat.length===rows.length,'TOS has no verified item placement.');
+ const map=Array(n).fill(null),bloom=Array(n).fill(null);
+ mat.forEach((row,i)=>{
+  check(Array.isArray(row)&&row.length===6,'Invalid cognitive placement.');
+  row.forEach((cell,j)=>{check(Array.isArray(cell),'Invalid placement cell.');cell.forEach(num=>{check(integer(num,1,n)&&map[num-1]===null,'Duplicate or out-of-range TOS item '+num+'.');map[num-1]=i;bloom[num-1]=levels[j];});});
+ });
+ check(map.every(x=>x!==null),'TOS item placement is incomplete.');
+ return {map,bloom};
+}
+function parseItems(raw,n){
+ const tokens=String(raw||'').trim().split(/[\s,;]+/).filter(Boolean),out=[];
+ for(const token of tokens){const m=token.match(/^(\d+)(?:[-–](\d+))?$/);check(m,'Invalid item range: '+token);const a=Number(m[1]),b=Number(m[2]||m[1]);check(integer(a,1,n)&&integer(b,a,n),'Item outside 1–'+n+': '+token);for(let i=a;i<=b;i++){check(!out.includes(i),'Duplicate item '+i+'.');out.push(i);}}
+ return out;
+}
+function manualMapping(entries,n){
+ check(integer(n,1,500)&&Array.isArray(entries)&&entries.length<=100,'Invalid competency list.');
+ const rows=[],map=Array(n).fill(null),bloom=Array(n).fill(null);
+ entries.forEach((e,i)=>{const name=String(e.text||'').trim();check(name,'Enter wording for competency '+(i+1)+'.');rows.push({id:'manual-c'+(i+1),text:name});for(const num of parseItems(e.items,n)){check(map[num-1]===null,'Item '+num+' belongs to more than one competency.');map[num-1]=i;}});
+ return {rows,map,bloom};
+}
+function rules(snapshot){
+ const s=snapshot,n=s?.data?.itemCount;
+ check(integer(n,1,500)&&Array.isArray(s.key)&&s.key.length===n&&Array.isArray(s.points)&&s.points.length===n&&Array.isArray(s.modes)&&s.modes.length===n&&integer(s.choiceCount,2,10),'Invalid assessment scoring profile.');
+ return {n,key:s.key.map(k=>[...k].sort()),points:s.points.slice(),modes:s.modes.slice(),choiceCount:s.choiceCount};
+}
+function compatible(base,other){
+ const a=rules(base),b=rules(other);
+ check(a.n===b.n,'Item count differs.');
+ check(JSON.stringify(a.points)===JSON.stringify(b.points)&&JSON.stringify(a.modes)===JSON.stringify(b.modes)&&a.choiceCount===b.choiceCount,'Scoring weights, modes or choice count differ.');
+ // Correct-count data contains no reconstructable answer key; require an explicit
+ // teacher attestation (UI) and reject any supplied conflicting keys.
+ for(let i=0;i<a.n;i++)if(a.points[i]>0&&a.key[i].length&&b.key[i].length)check(JSON.stringify(a.key[i])===JSON.stringify(b.key[i]),'Answer key differs at item '+(i+1)+'.');
+ if(base.linkedAssessment&&other.linkedAssessment){
+  const x=base.linkedAssessment,y=other.linkedAssessment;
+  for(const field of ['grade','subject','term','schoolYear','testType','otherTestType'])if(x[field]&&y[field])check(x[field]===y[field],'Assessment '+field+' differs.');
+  if(x.id===y.id&&x.itemNumbers&&y.itemNumbers)check(JSON.stringify(x.itemNumbers)===JSON.stringify(y.itemNumbers),'Linked TOS placement revisions differ.');
+  if(x.id!==y.id&&!x.manual&&!y.manual)check(false,'Different linked TOS identities.');
+ }
+ return true;
+}
+function mode(d){return d.entryMode==='aggregate'?'correct':d.entryMode==='option-counts'?'options':'full';}
+function evaluate(parser,base,sections){
+ check(Array.isArray(sections)&&sections.length>0,'Select at least one section.');
+ const r=rules(base),n=r.n,ids=new Set(),names=new Set(),learners=[],analyses=[],key=r.key.map(k=>[...k]);
+ let population=0,allFull=true,allOptions=true;
+ // Resolve keys before scoring; counts-only inputs do not invent keys.
+ for(const section of sections){const s=section.snapshot;check(typeof section.id==='string'&&!ids.has(section.id),'Duplicate section record.');ids.add(section.id);const name=String(section.name||'').trim().toLocaleLowerCase();check(name&&!names.has(name),'Duplicate section name.');names.add(name);compatible(base,s);const b=rules(s);
+  for(let j=0;j<n;j++)if(r.points[j]>0&&b.key[j].length){check(!key[j].length||JSON.stringify(key[j])===JSON.stringify(b.key[j]),'Incompatible answer key at item '+(j+1)+'.');key[j]=b.key[j];}
+ }
+ const choices=Array(n).fill(r.choiceCount);
+ for(const section of sections){
+  const d=section.snapshot.data,m=mode(d);population+=d.examineeCount;
+  check(integer(population,1,20000),'Combined examinee limit exceeded.');
+  allFull&&=m==='full';allOptions&&=m==='options';
+  const a=m==='full'?parser.score(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent):parser.scoreAggregate(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+  analyses.push({id:section.id,name:section.name,mode:m,analysis:a});
+  if(m==='full')for(const l of d.learners)learners.push({...l,id:section.id+':'+l.id});
+ }
+ let result;
+ if(sections.length===1)result=analyses[0].analysis;
+ else if(allFull)result=parser.score({itemCount:n,examineeCount:population,invalidCells:0,learners},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+ else if(allOptions){
+  const optionCounts=Array.from({length:n},(_,j)=>{const counts={};for(const section of sections)for(const [o,v] of Object.entries(section.snapshot.data.optionCounts[j]))counts[o]=(counts[o]||0)+Number(v||0);return counts;});
+  result=parser.scoreAggregate({entryMode:'option-counts',itemCount:n,examineeCount:population,optionCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+ }else{
+  const correctCounts=Array.from({length:n},(_,j)=>analyses.reduce((sum,s)=>sum+s.analysis.perItem[j].correct,0));
+  result=parser.scoreAggregate({entryMode:'aggregate',itemCount:n,examineeCount:population,correctCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent);
+ }
+ const rows=base.linkedAssessment?.rows||[],map=base.competencyMap||[];
+ if(rows.length)result.competencyMastery=parser.competencyMastery(result,r.points,rows,map);
+ result.scope={sections:analyses.map(s=>({id:s.id,name:s.name,input:s.mode,examinees:s.analysis.examineeCount,mean:s.analysis.mean,mps:s.analysis.mps})),examinees:population};
+ result.availability=availability(result);
+ return result;
+}
+function availability(a){
+ const full=!a.aggregateOnly,option=full||a.optionCountsAvailable,reason='Requires complete individual learner responses for the entire selected population.';
+ const val=(available,why)=>({available,reason:available?null:why});
+ return {classPerformance:val(true),difficulty:val(true),competencyMastery:val(!!a.competencyMastery?.rows.some(r=>r.mastery!==null),'No scored items mapped to competencies.'),distractorFrequency:val(option,'Option selection frequencies are missing for one or more sections.'),discrimination:val(full&&a.groupAvailable,full?'Insufficient learners or all weighted scores tied.':reason),distractorDiscrimination:val(full&&a.groupAvailable,full?'Upper/lower groups unavailable.':reason),descriptiveDistribution:val(full,reason),reliability:val(a.kr20!==null,a.reliability?.reason||reason),proficiency:val(full,reason),criterion:val(full,reason),recommendations:val(true)};
+}
+// Export projection deliberately includes only supported data, never the screen-only reasons.
+function reportData(a){
+ const v=a.availability||availability(a),out={scope:a.scope||null,examinees:a.examineeCount,mean:a.mean,mps:a.mps,total:a.total,methodologyVersion:a.methodology.version,items:a.perItem.filter(i=>i.p!==null).map(i=>({item:i.item,difficulty:i.p,interpretation:i.difficulty,correct:i.correct,...(v.discrimination.available&&i.d!==null?{discrimination:i.d,discriminationInterpretation:i.discrimination}:{}),...(v.distractorFrequency.available?{options:i.options.map(o=>({option:o.option,count:o.count,frequency:o.frequency,accepted:o.accepted,...(v.distractorDiscrimination.available&&o.d!==null?{discrimination:o.d}:{})}))}:{}),...(i.action!=='More data needed'?{recommendation:i.action}:{} )}))};
+ if(v.descriptiveDistribution.available)Object.assign(out,{median:a.median,sd:a.sd,variance:a.variance,lowest:a.lowest,highest:a.highest,range:a.range});
+ if(v.reliability.available)out.kr20={value:a.kr20,interpretation:a.reliability.interpretation,basis:a.reliability.basis};
+ if(v.proficiency.available)out.proficiency=a.proficiencyCounts;
+ if(v.criterion.available)out.criterion={threshold:a.threshold,passed:a.passed,below:a.below};
+ if(v.competencyMastery.available)out.competencyMastery={rows:a.competencyMastery.rows.filter(r=>r.mastery!==null),unmapped:a.competencyMastery.unmapped,excluded:a.competencyMastery.excluded};
+ return out;
+}
+return {mappingFromTOS,parseItems,manualMapping,compatible,evaluate,availability,reportData,mode};
+});
