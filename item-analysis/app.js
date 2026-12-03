@@ -148,7 +148,7 @@ function minimumChoiceCount(){
   const values=[...state.key[j],...state.data.learners.map(l=>l.answers[j]),...Object.entries(counts).filter(([letter,n])=>Number(n)>0).map(([letter])=>letter)].map(x=>String(x||'').toUpperCase());
   const trueFalse=values.some(x=>x==='T');
   const numeric=values.filter(x=>/^\d+$/.test(x));
-  if(numeric.length)required=Math.max(required,...numeric.map(x=>Number(x)+(numeric.includes('0')?1:0)));
+  if(numeric.length){const zeroBased=numeric.includes('0');for(const x of numeric)required=Math.max(required,Number(x)+(zeroBased?1:0));}
   for(const value of values){
    if(!/^[A-J]+$/.test(value))continue;
    for(const letter of value){
@@ -513,11 +513,11 @@ function confirmExcelKeyReview(){
  if(!confirm('This workbook contains ambiguous or conflicting answer-key sources. Unlabeled rows were not accepted and conflicts were left blank. Verify the official answers in the Answer Key Editor.\n\nCurrent key: '+state.key.map((k,i)=>(i+1)+': '+k.join('/')).join(', ')+'\n\nOK confirms these teacher-verified answers. Cancel returns to the editor.'))return false;
  state.data.keyReviewConfirmation=key;scheduleWorkspaceSave();return true;
 }
-function performAnalysis(){if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=scoreAggregate();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
+function performAnalysis(){if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=scoreAggregate();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
  if(!confirmSourceScoring()){switchView('key');return;}
  if(state.manualMode==='full'&&state.data.blankCells>0&&!confirm(`${state.data.blankCells} response cells are blank and will count as incorrect. Continue to Item Analysis?`))return;
  try{state.analysis=parser.score(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent);$('tab-analysis').disabled=false;switchView('analysis');}
- catch(e){invalidateAnalysis();alert(e.message);}
+ catch(e){invalidateAnalysis();switchView('key');alert(e.message);}
 }
 function renderStatisticalDetails(a){
  const box=$('statisticalDetails');clear(box);
@@ -537,6 +537,7 @@ function renderStatisticalDetails(a){
  for(const [name,value] of Object.entries(a.methodology))if(name!=='references')details.append(el('p',{class:'subtle'},name+': '+value));
  details.append(el('p',{class:'subtle'},'DL: 0–0.09 Very Difficult; >0.09–0.24 Difficult; >0.24–0.75 Average; >0.75–0.90 Easy; >0.90–1 Very Easy. Di: <0 negative; <0.20 poor; 0.20–<0.30 marginal; 0.30–<0.40 good; ≥0.40 very good.'));
  details.append(el('p',{class:'subtle'},'KR-20: ≤0.50 questionable; >0.50–<0.60 revision indicated; 0.60–<0.70 somewhat low; 0.70–<0.80 good; 0.80–<0.90 very good; ≥0.90 excellent. Proficiency: 0/75/80/85/90%; mastery: 0/35/50/75/90%. Lower bounds inclusive.'));
+ details.append(el('p',{class:'subtle'},'DL = correct/N; Di = upper correct/group size − lower correct/group size; MPS = earned/possible × 100; KR-20 = k/(k−1) × (1 − Σp(1−p)/population variance of binary totals); competency mastery = mapped earned/mapped possible × 100.')); 
  for(const url of a.methodology.references){const p=el('p',{class:'subtle'}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},url);p.append(link);details.append(p);}box.append(details);
 }
 function renderAnalysis(){const a=state.analysis;if(!a)return;
@@ -555,7 +556,7 @@ function renderAnalysis(){const a=state.analysis;if(!a)return;
  for(const key of (a.aggregateOnly?['Review','More data needed']:['Retain','Revise','Review','More data needed'])){const box=el('div',{class:'actionbox '+({Retain:'success',Review:'warning',Discard:'danger'}[key]||'')});box.append(el('b',{},counts[key]),el('span',{},key));summary.appendChild(box);}
  const tbody=$('itemTable').querySelector('tbody');clear(tbody);
  const filter=$('actionFilter').value;
- a.perItem.filter(i=>filter==='All'||(filter==='attention'?i.action!=='Retain'&&i.action!=='More data needed':i.action===filter)).forEach(i=>{
+ a.perItem.filter(i=>filter==='All'||(filter==='attention'?i.action!=='Retain':i.action===filter)).forEach(i=>{
  const tr=el('tr',{tabindex:'0',role:'button','aria-label':`Inspect item ${i.item}`});
  for(const v of [i.item,i.p===null?'N/A':decimal(i.p)+' · '+i.difficulty,i.d===null?'N/A':decimal(i.d)+' · '+i.discrimination,i.p===null?'N/A':i.correct, i.action]){
  const td=el('td',{class:typeof v==='string'&&['Retain','Revise','Review','Discard'].includes(v)?`chip ${v}`:''},v);tr.appendChild(td);}
@@ -590,7 +591,7 @@ function showItem(item){$('inspectTitle').textContent=`Item ${item.item} — ${i
  }
  body.appendChild(el('h3',{},'Answer distribution'));
  const t=el('table',{class:'detailtable'}),header=el('tr');header.append(el('th',{},'Response'),el('th',{},'Learners'),el('th',{},'Key?'));t.appendChild(header);
- Object.entries(item.choices).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([val,n])=>{const tr=el('tr');tr.append(el('td',{},val),el('td',{},n),el('td',{},state.key[item.item-1].includes(val)?'Yes':''));t.appendChild(tr);});body.appendChild(t);
+ Object.entries(item.choices).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([val,n])=>{const tr=el('tr'),combo=item.responseCombinations?.find(x=>x.response===val);tr.append(el('td',{},val),el('td',{},n),el('td',{},combo?.correct?'Yes':''));t.appendChild(tr);});body.appendChild(t);
  body.appendChild(el('p',{class:'subtle'},'The teacher must confirm whether the item is suitable. “Discard” is never assigned automatically by this prototype.'));
  $('itemDialog').showModal();
 }
@@ -636,7 +637,7 @@ $('applyBulkKey').addEventListener('click',()=>{const raw=$('bulkKeyInput').valu
  $('bulkStatus').textContent=modified?`Keys applied. ${required>4?'Choice count expanded if needed. ':''}Undo is available.`:'Keys already match the current answer key.';});
 $('analyzeButton').addEventListener('click',performAnalysis);$('backKey').addEventListener('click',()=>switchView('key'));
 $('actionFilter').addEventListener('change',renderAnalysis);
-$('passThreshold').addEventListener('change',e=>{const n=Number(e.target.value);if(!Number.isFinite(n)||n<0||n>100){e.target.value=state.threshold;return;}state.threshold=n;performAnalysis();scheduleWorkspaceSave();});
+$('passThreshold').addEventListener('change',e=>{const raw=e.target.value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n)||n<0||n>100){e.target.value=state.threshold;return;}state.threshold=n;performAnalysis();scheduleWorkspaceSave();});
 $('groupPercent').addEventListener('change',e=>{const raw=e.target.value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n)||n<1||n>50){e.target.value=String(state.groupPercent);$('groupInfo').textContent='Enter a percentage from 1 to 50. The recommended default is 27%.';return;}state.groupPercent=n;performAnalysis();scheduleWorkspaceSave();});
 $('closeItem').addEventListener('click',()=>$('itemDialog').close());$('dismissItem').addEventListener('click',()=>$('itemDialog').close());
 ['import','edit','key','analysis'].forEach(v=>$('tab-'+v).addEventListener('click',()=>switchView(v)));

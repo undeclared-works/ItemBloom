@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>ItemBloom v1.0.0-beta.11 — Item Analysis</title><link rel="stylesheet" href="styles.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>ItemBloom v1.0.0-beta.12-dev — Item Analysis</title><link rel="stylesheet" href="styles.css"></head>
 <body>
-<header class="topbar"><div class="brand"><span class="brandicon" aria-hidden="true">🌱</span><div><strong>ItemBloom</strong><small>Item Analysis · Offline Import Module</small></div></div><span class="beta">v1.0.0-beta.11</span></header>
+<header class="topbar"><div class="brand"><span class="brandicon" aria-hidden="true">🌱</span><div><strong>ItemBloom</strong><small>Item Analysis · Offline Import Module</small></div></div><span class="beta">v1.0.0-beta.12-dev</span></header>
 <main class="layout">
   <div class="head"><div><h1 id="pageTitle">Import Exam Results</h1><p id="pageSubtitle">Import CSV/Excel results, or enter complete responses or option totals—all on this device.</p></div><span class="privacy">● Local processing only</span></div>
   <nav class="tabs" aria-label="Import steps"><button id="tab-import" class="tab active" data-view="import">1 · Results</button><button id="tab-edit" class="tab" data-view="edit" disabled>2 · Edit Responses</button><button id="tab-key" class="tab" data-view="key" disabled>3 · Answer Key</button><button id="tab-analysis" class="tab" data-view="analysis" disabled>4 · Item Analysis</button></nav>
@@ -44,7 +44,7 @@
     <div class="analysiscontrols"><label>Criterion-referenced threshold <input type="number" id="passThreshold" value="70" min="0" max="100" step="0.1">%</label><span class="subtle" id="passCounts"></span></div>
     <div class="analysiscontrols ib-groups-setting"><label>Upper / lower group size <input type="number" id="groupPercent" value="27" min="1" max="50" step="1" aria-describedby="groupInfo">% each</label><span class="subtle" id="groupInfo">Recommended: 27% of examinees in each group. Change to recalculate discrimination.</span></div>
     <p class="notice info" id="countsFormula" hidden></p><div class="action-summary" id="decisionSummary"></div>
-    <div class="inline-top"><h3>Item recommendations</h3><label>View <select id="actionFilter"><option value="attention">Needs attention</option><option value="All">All items</option><option>Retain</option><option>Revise</option><option>Review</option><option>Discard</option></select></label></div>
+    <div class="inline-top"><h3>Item recommendations</h3><label>View <select id="actionFilter"><option value="attention">Needs attention</option><option value="All">All items</option><option>Retain</option><option>Revise</option><option>Review</option><option>More data needed</option></select></label></div>
     <div class="gridwrap"><table id="itemTable"><thead><tr><th>Item</th><th>Difficulty</th><th>Discrimination</th><th>Correct</th><th>Suggested action</th></tr></thead><tbody></tbody></table></div>
     <p class="subtle" id="analysisLimitations">Interpretation is rule-based and advisory. The teacher confirms final decisions; items and test-paper text are available when linked.</p>
   </section>

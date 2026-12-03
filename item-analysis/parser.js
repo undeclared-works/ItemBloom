@@ -470,7 +470,7 @@
     requireStat(Array.isArray(c)&&c.length===k&&Array.from(c).every(x=>Number.isInteger(x)&&x>=2&&x<=10),'Invalid number of choices.');
     const keys=Array.from(key,(arr,j)=>{
       requireStat(Array.isArray(arr)&&(!units[j]||arr.length>0)&&arr.length<=10,'Invalid or missing key for item '+(j+1)+'.');
-      const values=Array.from(arr,x=>{const t=responseToken(x);requireStat(t.valid&&t.value&&!t.multiple,'Invalid key token for item '+(j+1)+'.');return t.value;});
+      const values=Array.from(arr,x=>{requireStat(typeof x==='string'||typeof x==='number','Invalid key token type.');const t=responseToken(x);requireStat(t.valid&&t.value&&!t.multiple,'Invalid key token for item '+(j+1)+'.');return t.value;});
       requireStat(new Set(values).size===values.length,'Duplicate key token for item '+(j+1)+'.');
       return values;
     });
@@ -553,9 +553,9 @@
     validateSettings(passThreshold,groupPercent);
     const w=pointUnits(points,k),{keys,m,c}=validateRules(key,modes,choiceCounts,k,w.units);
     requireStat(!parsed.invalidCells,'Unrecognized answer values must be corrected before analyzing.');
-    const rows=parsed.learners.map((l,i)=>{
+    const rows=Array.from(parsed.learners,(l,i)=>{
       requireStat(l&&Array.isArray(l.answers)&&l.answers.length===k,'Incomplete or excess responses for learner '+(i+1)+'.');
-      return Array.from(l.answers,(ans,j)=>{requireStat(ans!==undefined&&ans!==null,'Missing response cell for learner '+(i+1)+', item '+(j+1)+'. Use an explicit blank.');const t=responseToken(ans);requireStat(t.valid,'Invalid response for learner '+(i+1)+', item '+(j+1)+'.');return t.value;});
+      return Array.from(l.answers,(ans,j)=>{requireStat(typeof ans==='string'||typeof ans==='number','Missing or invalid response cell for learner '+(i+1)+', item '+(j+1)+'. Use an explicit blank.');const t=responseToken(ans);requireStat(t.valid,'Invalid response for learner '+(i+1)+', item '+(j+1)+'.');return t.value;});
     });
     const domains=Array.from({length:k},(_,j)=>optionDomain([...keys[j],...new Set(rows.map(r=>r[j]).filter(Boolean))],c[j],j));
     const totalsUnits=Array(n).fill(0),binaryTotals=Array(n).fill(0);
