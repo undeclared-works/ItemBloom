@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "ItemBloom TOS & Item Analysis (Beta 12 Dev)",
-  "short_name": "ItemBloom Beta 12 Dev",
+  "name": "ItemBloom TOS & Item Analysis (Beta 13 Dev)",
+  "short_name": "ItemBloom Beta 13 Dev",
   "description": "ItemBloom beta: offline-first Table of Specifications and browser-local ZipGrade/EvalBee CSV/Excel item analysis.",
   "start_url": "./",
   "scope": "./",

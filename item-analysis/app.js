@@ -1,9 +1,9 @@
 /* ItemBloom import module UI. Standalone offline prototype; no requests or external dependencies. */
 (() => {
 'use strict';
-const parser=globalThis.ItemBloomParser;
+const parser=globalThis.ItemBloomParser,assessment=globalThis.ItemBloomAssessment;
 const $=id=>document.getElementById(id);
-const state={data:null,key:[],points:[],modes:[],choiceCount:4,originalKey:[],undo:[],redo:[],view:'import',query:'',analysis:null,threshold:70,groupPercent:27,edits:[],linkedAssessment:null,competencyMap:[],paper:null,manualMode:null,sectionsText:''};
+const state={data:null,key:[],points:[],modes:[],choiceCount:4,originalKey:[],undo:[],redo:[],view:'import',query:'',analysis:null,threshold:70,groupPercent:27,edits:[],linkedAssessment:null,competencyMap:[],paper:null,manualMode:null,sectionsText:'',bloomMap:[],attachedSections:[],scopeIds:[]};
 const get=id=>$(id);
 let editingLearnerId=null;
 const multipleEntryMode=new Set();
@@ -47,7 +47,7 @@ function clearVerifiedSaveWarning(){
  if(loadingWorkspace||conflictBlocked||!lastSaveOk||dirtyRevision!==persistedRevision)return;
  const status=$('localSaveStatus');if(status)status.hidden=true;
 }
-function currentWorkspaceSnapshot(){return {data:state.data,key:state.key,originalKey:state.originalKey,points:state.points,modes:state.modes,choiceCount:state.choiceCount,threshold:state.threshold,groupPercent:state.groupPercent,edits:state.edits,linkedAssessment:state.linkedAssessment,competencyMap:state.competencyMap,paper:state.paper,manualMode:state.manualMode,sectionsText:state.sectionsText,statisticalMethodologyVersion:parser.methodology.version,view:state.view};}
+function currentWorkspaceSnapshot(){return {data:state.data,key:state.key,originalKey:state.originalKey,points:state.points,modes:state.modes,choiceCount:state.choiceCount,threshold:state.threshold,groupPercent:state.groupPercent,edits:state.edits,linkedAssessment:state.linkedAssessment,competencyMap:state.competencyMap,paper:state.paper,manualMode:state.manualMode,sectionsText:state.sectionsText,statisticalMethodologyVersion:parser.methodology.version,bloomMap:state.bloomMap,attachedSections:state.attachedSections,scopeIds:state.scopeIds,view:state.view};}
 async function resolveWorkspaceConflict(error){
  conflictBlocked=true;clearTimeout(saveTimer);saveTimer=null;
  const api=globalThis.ItemBloomWorkspace,guard=globalThis.ItemBloomSaveGuard;
@@ -105,7 +105,7 @@ async function loadWorkspace(id){
  const record=await globalThis.ItemBloomWorkspace.load(id);
  if(!record)throw Error('Saved Item Analysis record not found.');
  const a=record.snapshot;setCSV(a.data,true);workspaceId=record.metadata.id;workspaceBaseline=record.baseline;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
- state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText;state.undo=[];state.redo=[];state.analysis=null;
+ state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.attachedSections=a.attachedSections||[];state.scopeIds=a.scopeIds||[];state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText;state.undo=[];state.redo=[];state.analysis=null;
  $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();renderPaperPreview();if(a.view==='analysis'&&(isAggregate()?validAggregate():validKey()))performAnalysis();
  }finally{loadingWorkspace=false;}
 }
@@ -219,11 +219,11 @@ function renderImport(){const d=state.data; if(!d){$('emptyState').classList.rem
  $('fieldCount').textContent=isAggregate()?'Counts only':`${d.blankCells} / ${d.invalidCells}`;
  $('aggregateWrap').classList.toggle('hide',!isAggregate());$('gridWrap').classList.toggle('hide',isAggregate());$('manualRowActions').classList.toggle('hide',state.manualMode==='full'?false:true);
  $('responseSectionTitle').textContent=isOptionCounts()?'Total responses per item':isAggregate()?'Correct responses per item':'Learner Response Table';
- $('aggregateHelp').textContent=isOptionCounts()?'Enter how many examinees selected each option. Leave a box blank for zero (0). Counts must be nonnegative and the sum for one item cannot exceed the examinee count. Unaccounted responses are treated as unanswered/other. These counts support difficulty and mean percentage only, not learner-group discrimination.':'Legacy correct-count record. Enter how many examinees answered each item correctly.';
+ $('aggregateHelp').textContent=isOptionCounts()?'Enter how many examinees selected each option. Leave a box blank for zero (0). Counts must be nonnegative and the sum for one item cannot exceed the examinee count. Unaccounted responses are treated as unanswered/other. These counts support difficulty and mean percentage only, not learner-group discrimination.':'Correct-count entry. Enter how many examinees answered each item correctly.';
  $('goEditResponses').classList.toggle('hide',isAggregate()||!d.learners?.length);
  $('searchLearner').closest('label').classList.toggle('hide',isAggregate());
  $('goEditKey').textContent=isAggregate()?'✎ Optional answer key & points':'✎ Edit answer key & points';
- displayWarnings();refreshReadiness();renderAnswerKeyPreview();if(isAggregate())renderAggregateGrid();else renderResponseGrid();renderPaperPreview();
+ displayWarnings();refreshReadiness();renderAnswerKeyPreview();if(isAggregate())renderAggregateGrid();else renderResponseGrid();renderPaperPreview();renderSectionPanel();
 }
 function renderAnswerKeyPreview(){const parent=$('answerKeyPreview');clear(parent);state.key.forEach((choices,i)=>{const item=el('span',{class:'keychip'},`Q${i+1}: ${choices.length?choices.join(' / '):'?'}`);if(state.points[i]!==1)item.appendChild(el('small',{},` · ${state.points[i]} pt`));if(state.modes[i]==='all')item.appendChild(el('small',{},' · All required')); parent.appendChild(item);});}
 let responseRowPage=0,responseItemPage=0;
@@ -378,12 +378,12 @@ function updateAggregateValidation(){if(!isAggregate())return;const d=state.data
   $('aggregateValidation').textContent=`${complete} / ${d.itemCount} items valid · Blank boxes count as 0 · Each item’s option total must not exceed ${d.examineeCount}. Remaining responses are unanswered/other.`;
   return;
  }
- const filled=d.correctCounts.filter(x=>Number.isInteger(x)&&x>=0&&x<=d.examineeCount).length;$('aggregateValidation').textContent=`${filled} of ${d.itemCount} legacy correct-count entries complete.`;
+ const filled=d.correctCounts.filter(x=>Number.isInteger(x)&&x>=0&&x<=d.examineeCount).length;$('aggregateValidation').textContent=`${filled} of ${d.itemCount} correct-count entries complete.`;
 }
 let manualStartMode='full';
-function openManual(kind){$('uploadDialog').close();manualStartMode=kind;$('manualTitle').textContent=kind==='full'?'Enter complete learner responses':'Enter total responses per choice';$('manualDescription').textContent=kind==='full'?'Enter each examinee’s answers in the individual response editor.':'Record how many examinees selected A, B, C, D (and additional configured options) for each item.';$('manualNotes').textContent=kind==='full'?'The answer key will be entered separately. Blank answers are scored incorrect.':'Option totals allow difficulty and distractor selection frequencies. They do not identify learner scores, discrimination, passing rates or reliability. Every item needs its correct key.';$('manualDialog').showModal();}
+function openManual(kind){$('uploadDialog').close();manualStartMode=kind;$('manualTitle').textContent=kind==='full'?'Enter complete learner responses':kind==='aggregate'?'Enter correct responses only':'Enter total responses per choice';$('manualDescription').textContent=kind==='full'?'Enter each examinee’s answers in the individual response editor.':kind==='aggregate'?'Enter how many examinees answered each item correctly.':'Record how many examinees selected A, B, C, D (and additional configured options) for each item.';$('manualNotes').textContent=kind==='full'?'The answer key will be entered separately. Blank answers are scored incorrect.':kind==='aggregate'?'Enter a count for every item, including an explicit zero. No answer key is required.':'Option totals allow difficulty and distractor selection frequencies. They do not identify learner scores, discrimination, passing rates or reliability. Every item needs its correct key.';$('manualDialog').showModal();}
 async function createManual(kind,n,k,title){const values=Array.from({length:k},()=>[]);const isFull=kind==='full';const learners=isFull?Array.from({length:n},(_,i)=>({id:`manual-${i+1}`,name:`Learner ${i+1}`,roster:'',nameMissing:true,answers:Array(k).fill('')})):[];
- const data={format:'itembloom-normalized-responses',schemaVersion:1,provider:kind==='full'?'Manual complete responses':'Manual option totals',sourceSchema:kind==='full'?'Manual learner answers':'Response totals by option',entryMode:kind,filename:title||'Untitled manual analysis',itemCount:k,examineeCount:n,headers:Array.from({length:k},(_,i)=>'Q'+(i+1)),answerKey:values,points:Array(k).fill(1),learners,correctCounts:kind==='aggregate'?Array(k).fill(null):null,optionCounts:kind==='option-counts'?Array.from({length:k},()=>({A:0,B:0,C:0,D:0})):null,invalidCells:0,blankCells:isFull?n*k:0,multiMarkCells:0,missingNameCount:isFull?n:0,warnings:kind==='option-counts'?['Option totals cannot identify individual learner scores, discrimination or reliability. Multiple-mark response patterns require complete learner responses.']:kind==='aggregate'?['Legacy correct-count-only data does not contain individual learner answers.']:['Manual entries are not imported from a grading provider. Review the answer key and unentered responses before analysis.']};
+ const data={format:'itembloom-normalized-responses',schemaVersion:1,provider:kind==='full'?'Manual complete responses':kind==='aggregate'?'Manual correct counts':'Manual option totals',sourceSchema:kind==='full'?'Manual learner answers':kind==='aggregate'?'Correct responses per item':'Response totals by option',entryMode:kind,filename:title||'Untitled manual analysis',itemCount:k,examineeCount:n,headers:Array.from({length:k},(_,i)=>'Q'+(i+1)),answerKey:values,points:Array(k).fill(1),learners,correctCounts:kind==='aggregate'?Array(k).fill(null):null,optionCounts:kind==='option-counts'?Array.from({length:k},()=>({A:0,B:0,C:0,D:0})):null,invalidCells:0,blankCells:isFull?n*k:0,multiMarkCells:0,missingNameCount:isFull?n:0,warnings:kind==='option-counts'?['Option totals cannot identify individual learner scores, discrimination or reliability. Multiple-mark response patterns require complete learner responses.']:kind==='aggregate'?['Correct-count-only data does not contain individual learner answers.']:['Manual entries are not imported from a grading provider. Review the answer key and unentered responses before analysis.']};
  if(!await replaceCSV(data)){alert('The current workspace could not be saved. Keep it open and retry saving before creating another.');return false;}
  state.manualMode=isFull?'full':null;renderImport();scheduleWorkspaceSave();return true;
 }
@@ -400,13 +400,92 @@ function requestTOS(operation,id){
   window.parent.postMessage({type:'IB_TOS_BRIDGE_REQUEST',operation,id,requestId},tosTargetOrigin);
  });
 }
-async function refreshAssessmentOptions(){const select=$('linkedAssessment');if(!select)return;const old=state.linkedAssessment?.id||'';select.replaceChildren(el('option',{value:''},'Not connected'));
- try{const options=await requestTOS('list');for(const a of options){const option=el('option',{value:a.id},`${a.title} (${a.total} items${a.saved?' · saved':' · draft'})`);option.disabled=!!state.data&&a.total!==state.data.itemCount;select.append(option);}select.value=[...select.options].some(o=>o.value===old)?old:'';$('linkedAssessmentNotice').textContent=options.length?'Select a matching assessment, or leave this optional. Competency mapping is assigned per item after linking.':'No available TOS assessments. Save or connect an assessment on the Home screen first.';}
+async function refreshAssessmentOptions(){const select=$('linkedAssessment');if(!select)return;const old=state.linkedAssessment?.id||'';select.replaceChildren(el('option',{value:''},'Not connected'));if(state.linkedAssessment)select.append(el('option',{value:old},state.linkedAssessment.title+' (retained snapshot)'));
+ try{const options=await requestTOS('list');for(const a of options){if(a.id===old)continue;const option=el('option',{value:a.id},`${a.title} (${a.total} items${a.saved?' · saved':' · draft'})`);option.disabled=!!state.data&&a.total!==state.data.itemCount;select.append(option);}select.value=[...select.options].some(o=>o.value===old)?old:'';$('linkedAssessmentNotice').textContent=options.length?'Select a matching assessment, or leave this optional. Exact item placements are retrieved automatically; verify the mapping.':'No available TOS assessments. Save or connect an assessment on the Home screen first.';}
  catch(ex){$('linkedAssessmentNotice').textContent='TOS linkage unavailable: '+ex.message;}
 }
-async function chooseAssessment(id){if(!id){state.linkedAssessment=null;state.competencyMap=[];scheduleWorkspaceSave();renderImport();switchView(state.view);$('linkedAssessmentNotice').textContent='Not connected to a TOS assessment.';return;}
- try{const detail=await requestTOS('read',id);if(!detail)throw Error('Assessment not found.');if(detail.total!==state.data.itemCount)throw Error(`This assessment has ${detail.total} items, but the results have ${state.data.itemCount}.`);state.linkedAssessment=detail;state.competencyMap=[];scheduleWorkspaceSave();renderImport();switchView(state.view);$('linkedAssessmentNotice').textContent=`Connected to ${detail.title}. Assign an appropriate learning competency while inspecting each item.`;}
- catch(ex){$('linkedAssessment').value=state.linkedAssessment?.id||'';$('linkedAssessmentNotice').textContent='Unable to link: '+ex.message;}
+async function chooseAssessment(id){
+ const old=state.linkedAssessment?.id||'',generation=workspaceGeneration;
+ if(!id){if(state.linkedAssessment&&!confirm('Disconnect the assessment profile and remove its competency mapping? Existing TOS and section source records remain unchanged.')){$('linkedAssessment').value=old;return;}state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];invalidateAnalysis();scheduleWorkspaceSave();renderImport();return;}
+ try{const detail=await requestTOS('read',id);if(generation!==workspaceGeneration)return;if(detail.total!==state.data.itemCount)throw Error('Item count differs.');const mapping=assessment.mappingFromTOS(detail);
+ if(!confirm('Use '+detail.title+' and its exact item placements? Verify that this is the examination actually administered. Existing competency mapping will be replaced; original TOS is unchanged.')){$('linkedAssessment').value=old;return;}
+ state.linkedAssessment=detail;state.competencyMap=mapping.map;state.bloomMap=mapping.bloom;invalidateAnalysis();scheduleWorkspaceSave();renderImport();$('linkedAssessmentNotice').textContent='Connected to '+detail.title+' · exact competency and Bloom placements copied.';
+ }catch(ex){$('linkedAssessment').value=old;$('linkedAssessmentNotice').textContent='Unable to link: '+ex.message;}
+}
+function editCompetencies(){
+ if(!state.data)return;
+ const dialog=el('dialog'),box=el('div',{class:'dialogbody'}),list=el('div'),status=el('p',{class:'notice',role:'status'}),fields={};
+ box.append(el('h2',{},'Assessment profile and competency mapping'));
+ const prior=state.linkedAssessment||{};
+ for(const [k,label] of [['title','Assessment title'],['grade','Grade'],['subject','Subject'],['term','Term'],['schoolYear','School year'],['testType','Test type']]){
+  const l=el('label',{},label),i=el('input',{type:'text',maxlength:'120'});i.value=prior[k]||(k==='title'?state.data.filename:'')||'';l.append(i);box.append(l);fields[k]=i;
+ }
+ box.append(el('p',{class:'subtle'},'Enter exact item numbers or ranges (e.g. 1–5, 12). Leave items unmapped if necessary. The source TOS is never edited.'));
+ function add(row={},items=''){
+  const wrap=el('div',{class:'ib-optional-panel'}),wording=el('textarea',{rows:'2',placeholder:'Learning competency'}),nums=el('input',{placeholder:'1-5, 12'}),remove=el('button',{type:'button',class:'light'},'Remove');wording.value=row.text||'';nums.value=items;remove.onclick=()=>wrap.remove();wrap.append(wording,nums,remove);list.append(wrap);
+ }
+ for(const [i,row] of (prior.rows||[]).entries())add(row,state.competencyMap.map((v,j)=>v===i?j+1:null).filter(Boolean).join(', '));
+ const plus=el('button',{type:'button',class:'light'},'+ Add competency'),save=el('button',{type:'button',class:'primary'},'Save profile'),cancel=el('button',{type:'button',class:'light'},'Cancel');
+ plus.onclick=()=>add();cancel.onclick=()=>dialog.close();
+ save.onclick=()=>{try{
+  const entries=[...list.children].map(w=>({text:w.querySelector('textarea').value,items:w.querySelector('input').value}));
+  const m=assessment.manualMapping(entries,state.data.itemCount),meta=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
+  if(!meta.title)throw Error('Enter an assessment title.');
+  if(prior.id&&!prior.manual){
+   // Keep source TOS snapshot and stable row IDs; any changes are local overrides.
+   if(!confirm('Save these local mapping overrides? The original TOS will not change.'))return;
+   const oldRows=prior.rows||[],nextRows=m.rows.map((row,i)=>({...row,id:oldRows[i]?.text===row.text?oldRows[i].id:crypto.randomUUID()}));
+   state.linkedAssessment={...prior,...meta,sourceRows:prior.sourceRows||prior.rows,rows:nextRows,localMappingOverride:true};
+   state.bloomMap=m.map.map((v,j)=>v!==null&&nextRows[v].id===oldRows[state.competencyMap[j]]?.id?state.bloomMap[j]||null:null);
+  }else{state.linkedAssessment={id:prior.id||'manual-'+crypto.randomUUID(),manual:true,total:state.data.itemCount,...meta,rows:m.rows};state.bloomMap=m.bloom;}
+  state.competencyMap=m.map;invalidateAnalysis();scheduleWorkspaceSave();renderImport();void refreshAssessmentOptions();dialog.close();
+ }catch(e){status.textContent=e.message;}};
+ box.append(list,plus,status,save,cancel);dialog.append(box);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+}
+function currentSection(){
+ const name=state.sectionsText.trim()||state.linkedAssessment?.section||'Current section';
+ return {id:workspaceId,name,snapshot:currentWorkspaceSnapshot()};
+}
+function renderSectionPanel(){
+ const box=$('sectionPanel');clear(box);if(!state.data)return;
+ const current=currentSection();
+ box.append(el('p',{class:'subtle'},'Current section: '+current.name+' · '+state.data.examineeCount+' examinees. Add saved section records from the same actual examination. Attached records are local snapshots; edit the source record and reattach to refresh.'));
+ const records=[current,...state.attachedSections];
+ for(const s of records){
+  const row=el('div',{class:'ib-inline-actions'}),label=el('label'),tick=el('input',{type:'checkbox'});tick.checked=state.scopeIds.length?state.scopeIds.includes(s.id):s.id===current.id;
+  tick.onchange=()=>{const selected=state.scopeIds.length?[...state.scopeIds]:[current.id];state.scopeIds=tick.checked?[...new Set([...selected,s.id])]:selected.filter(x=>x!==s.id);if(!state.scopeIds.length)state.scopeIds=[current.id];invalidateAnalysis();scheduleWorkspaceSave();renderSectionPanel();};
+  label.append(tick,document.createTextNode(' '+s.name+' · '+s.snapshot.data.examineeCount));row.append(label);
+  if(s.id!==current.id){const remove=el('button',{type:'button',class:'light'},'Detach');remove.onclick=()=>{state.attachedSections=state.attachedSections.filter(x=>x.id!==s.id);state.scopeIds=state.scopeIds.filter(id=>id!==s.id);invalidateAnalysis();scheduleWorkspaceSave();renderSectionPanel();};row.append(remove);}
+  box.append(row);
+ }
+}
+async function attachSection(){
+ try{
+ const generation=workspaceGeneration,api=globalThis.ItemBloomWorkspace,records=(await api.list()).filter(m=>m.id!==workspaceId&&!state.attachedSections.some(s=>s.id===m.id));if(generation!==workspaceGeneration)return;
+ if(!records.length)return alert('No other saved Item Analysis records. Create and save another section first, then reopen this workspace.');
+ const dialog=el('dialog'),body=el('div',{class:'dialogbody'}),select=el('select'),name=el('input',{placeholder:'Section name',maxlength:'120'}),status=el('p',{class:'notice',role:'status'}),add=el('button',{type:'button',class:'primary'},'Attach section'),cancel=el('button',{type:'button',class:'light'},'Cancel');
+ for(const m of records)select.append(el('option',{value:m.id},[m.grade,m.section,m.subject,m.filename,m.learnerCount+' examinees'].filter(Boolean).join(' · ')));
+ const update=()=>{name.value=records.find(m=>m.id===select.value)?.section||'';};select.onchange=update;update();
+ cancel.onclick=()=>dialog.close();add.onclick=async()=>{add.disabled=true;try{
+  const record=await api.load(select.value);if(generation!==workspaceGeneration)throw Error('Workspace changed.');if(!record)throw Error('Record is missing.');
+  const s=record.snapshot,nm=name.value.trim();if(!nm||[currentSection(),...state.attachedSections].some(x=>x.name.trim().toLowerCase()===nm.toLowerCase()))throw Error('Enter a unique section name.');
+  assessment.compatible(currentWorkspaceSnapshot(),s);
+  const copy={...s};delete copy.attachedSections;delete copy.scopeIds;
+  if(!confirm('Confirm this is the same actual examination, exact item numbering, answer key and scoring rules, with no overlapping examinees. Counts-only results cannot be independently checked against a key. Attach a local snapshot?'))return;
+  const section={id:record.metadata.id,name:nm,metadata:record.metadata,snapshot:copy};
+  assessment.evaluate(parser,currentWorkspaceSnapshot(),[section]);
+  state.attachedSections=[...state.attachedSections,section];invalidateAnalysis();scheduleWorkspaceSave();renderSectionPanel();dialog.close();
+ }catch(e){status.textContent=e.message;}finally{add.disabled=false;}};
+ body.append(el('h2',{},'Attach saved section'),select,name,status,add,cancel);dialog.append(body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+ }catch(e){alert(e.message);}
+}
+function selectedSections(){const current=currentSection(),ids=state.scopeIds.length?state.scopeIds:[current.id];return [current,...state.attachedSections].filter(s=>ids.includes(s.id));}
+function computeScope(){
+ const selected=selectedSections();if(selected.length===1&&selected[0].id===workspaceId){
+  const a=isAggregate()?scoreAggregate():parser.score(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent);
+  a.scope={sections:[{id:workspaceId,name:selected[0].name,input:assessment.mode(state.data),examinees:a.examineeCount,mean:a.mean,mps:a.mps}],examinees:a.examineeCount};return a;
+ }
+ return assessment.evaluate(parser,currentWorkspaceSnapshot(),selected);
 }
 function renderPaperPreview(){const box=$('paperPreview');if(!box)return;clear(box);const paper=state.paper;if(!paper){box.classList.add('hide');$('paperStatus').textContent='No test paper linked';return;}box.classList.remove('hide');
  globalThis.ItemBloomPaperParser.validateQuestions(paper.questions,state.data?.itemCount);
@@ -420,7 +499,7 @@ function renderPaperPreview(){const box=$('paperPreview');if(!box)return;clear(b
 let paperEditing=null;
 function editPaperQuestion(index){paperEditing=index;const q=state.paper?.questions[index];if(!q)return;$('paperEditTitle').textContent='Question '+q.number;$('paperEditNumber').value=q.number;$('paperEditStem').value=q.stem;const area=$('paperEditOptions');clear(area);for(const letter of [...new Set([...Array.from({length:state.choiceCount},(_,i)=>String.fromCharCode(65+i)),...Object.keys(q.options)])]){const label=el('label',{class:'ib-paper-label'},letter+'.'),text=el('textarea',{rows:'2','data-letter':letter});text.value=q.options[letter]||'';label.append(text);area.append(label);}if(q.duplicateOptions?.length)area.append(el('p',{},'Duplicate source options (first occurrence retained): '+q.duplicateOptions.map(o=>o.letter+'. '+o.text).join(' | ')));$('paperEditDialog').showModal();}
 function savePaperQuestion(){const q=state.paper?.questions[paperEditing];if(!q)return;const number=Number($('paperEditNumber').value);if(!Number.isInteger(number)||number<1||number>500){alert('Enter an item number from 1 to 500.');return;}if(number!==q.number&&!confirm('Map this parsed question from item '+q.number+' to item '+number+'? Answer keys and learner scores will remain unchanged.'))return;q.number=number;q.stem=$('paperEditStem').value.trim();q.options={};$('paperEditOptions').querySelectorAll('[data-letter]').forEach(text=>{if(text.value.trim())q.options[text.dataset.letter]=text.value.trim();});q.reviewed=true;$('paperEditDialog').close();renderPaperPreview();scheduleWorkspaceSave();}
-function setCSV(data,deferRender=false){invalidOptionInputs.clear();responseRowPage=0;responseItemPage=0;workspaceGeneration++;state.edits=[];state.linkedAssessment=null;state.competencyMap=[];state.paper=null;state.manualMode=data.entryMode==='full'?'full':null;state.sectionsText=String(data.section||'');$('analysisSections').value=state.sectionsText;state.data=data;state.key=data.answerKey.map(a=>[...a]);state.originalKey=data.answerKey.map(a=>[...a]);state.points=[...data.points];state.undo=[];state.redo=[];state.query='';state.analysis=null;state.threshold=70;state.groupPercent=27;state.modes=Array(data.itemCount).fill('any');
+function setCSV(data,deferRender=false){invalidOptionInputs.clear();responseRowPage=0;responseItemPage=0;workspaceGeneration++;state.edits=[];state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];state.attachedSections=[];state.scopeIds=[];state.paper=null;state.manualMode=data.entryMode==='full'?'full':null;state.sectionsText=String(data.section||'');$('analysisSections').value=state.sectionsText;state.data=data;state.key=data.answerKey.map(a=>[...a]);state.originalKey=data.answerKey.map(a=>[...a]);state.points=[...data.points];state.undo=[];state.redo=[];state.query='';state.analysis=null;state.threshold=70;state.groupPercent=27;state.modes=Array(data.itemCount).fill('any');
  const maxAnswer=minimumChoiceCount();
  state.choiceCount=Math.max(4,maxAnswer);renderChoiceCount();updateHistoryButtons();keyNotice('');
  if(state.choiceCount>4)data.warnings.push(`Detected option ${String.fromCharCode(64+state.choiceCount)}; the answer choices setting was adjusted from the default 4 to ${state.choiceCount}.`);
@@ -513,14 +592,14 @@ function confirmExcelKeyReview(){
  if(!confirm('This workbook contains ambiguous or conflicting answer-key sources. Unlabeled rows were not accepted and conflicts were left blank. Verify the official answers in the Answer Key Editor.\n\nCurrent key: '+state.key.map((k,i)=>(i+1)+': '+k.join('/')).join(', ')+'\n\nOK confirms these teacher-verified answers. Cancel returns to the editor.'))return false;
  state.data.keyReviewConfirmation=key;scheduleWorkspaceSave();return true;
 }
-function performAnalysis(){if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=scoreAggregate();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
+function performAnalysis(){if(isAggregate()){if(!validAggregate()){switchView('import');refreshReadiness();return;}if(isOptionCounts()&&!state.data.optionCounts.some(counts=>Object.values(counts).some(x=>Number(x)>0))&&!confirm('All answer-option response counts are blank or zero. This will report an MPS of 0%. Continue anyway?'))return;try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');}catch(e){invalidateAnalysis();switchView('import');alert(e.message);}return;}if(!validKey()){switchView('key');updateKeyStatus();return;}
  if(!confirmSourceScoring()){switchView('key');return;}
  if(state.manualMode==='full'&&state.data.blankCells>0&&!confirm(`${state.data.blankCells} response cells are blank and will count as incorrect. Continue to Item Analysis?`))return;
- try{state.analysis=parser.score(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent);$('tab-analysis').disabled=false;switchView('analysis');}
+ try{state.analysis=computeScope();$('tab-analysis').disabled=false;switchView('analysis');}
  catch(e){invalidateAnalysis();switchView('key');alert(e.message);}
 }
 function renderStatisticalDetails(a){
- const box=$('statisticalDetails');clear(box);
+ const box=$('statisticalDetails');clear(box);if(a.scope)box.append(el('p',{class:'subtle'},'Analysis scope: '+a.scope.sections.map(s=>s.name+' ('+s.examinees+')').join(' + ')));
  box.append(el('p',{class:'subtle'},'Median: '+decimal(a.median)+' · Low: '+decimal(a.lowest)+' · High: '+decimal(a.highest)+' · Range: '+decimal(a.range)+' · Population variance: '+decimal(a.variance)));
  box.append(el('p',{class:'subtle'},'KR-20: '+(a.reliability.interpretation||'Unavailable')+' · '+(a.reliability.reason||a.reliability.basis||'')));
  if(a.proficiencyCounts)box.append(el('p',{class:'subtle'},'Learner proficiency: '+Object.entries(a.proficiencyCounts).map(([name,n])=>name+' '+n).join(' · ')));
@@ -532,7 +611,8 @@ function renderStatisticalDetails(a){
    const table=el('table',{class:'detailtable'}),head=el('tr');for(const h of ['Competency','Items','Mastery','Interpretation'])head.append(el('th',{},h));table.append(head);
    for(const c of cm.rows){const tr=el('tr');for(const v of [c.text,c.itemCount,percentText(c.mastery),c.interpretation||'Not assessed'])tr.append(el('td',{},v));table.append(tr);}box.append(table);
   }catch(e){a.competencyMastery=null;box.append(el('p',{class:'notice'},'Competency mastery unavailable: '+e.message));}
- }else{a.competencyMastery=null;box.append(el('p',{class:'subtle'},'Link a TOS and map items to compute competency mastery.'));}
+ }else{a.competencyMastery=null;box.append(el('p',{class:'subtle'},'Link a TOS or enter competencies and item placements to compute mastery.'));}
+ a.availability=assessment.availability(a);for(const [k,v] of Object.entries(a.availability))if(!v.available)box.append(el('p',{class:'subtle'},k.replace(/([A-Z])/g,' $1')+' — Not Available: '+v.reason));
  const details=el('details'),summary=el('summary',{},'Statistical methodology and references');details.append(summary);
  for(const [name,value] of Object.entries(a.methodology))if(name!=='references')details.append(el('p',{class:'subtle'},name+': '+value));
  details.append(el('p',{class:'subtle'},'DL: 0–0.09 Very Difficult; >0.09–0.24 Difficult; >0.24–0.75 Average; >0.75–0.90 Easy; >0.90–1 Very Easy. Di: <0 negative; <0.20 poor; 0.20–<0.30 marginal; 0.30–<0.40 good; ≥0.40 very good.'));
@@ -541,15 +621,15 @@ function renderStatisticalDetails(a){
  for(const url of a.methodology.references){const p=el('p',{class:'subtle'}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},url);p.append(link);details.append(p);}box.append(details);
 }
 function renderAnalysis(){const a=state.analysis;if(!a)return;
- const cards=[{v:String(state.data.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:decimal(a.kr20),l:'KR-20 (unweighted binary)'}];
+ const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:decimal(a.kr20),l:'KR-20 (unweighted binary)'}];
  const sum=$('analysisSummary');clear(sum);cards.forEach(c=>{const card=el('div',{class:'metric'});card.append(el('strong',{},c.v),el('small',{},c.l));sum.append(card)});
- $('passCounts').textContent=a.aggregateOnly?'Option/correct counts do not reveal which answers belong to each learner. Individual passing rates and reliability are unavailable.':`${a.passed} reached ${a.threshold}% · ${a.below} below (${decimal(a.passed/state.data.examineeCount*100)}% passed)`;
+ $('passCounts').textContent=a.aggregateOnly?'Option/correct counts do not reveal which answers belong to each learner. Individual passing rates and reliability are unavailable.':`${a.passed} reached ${a.threshold}% · ${a.below} below (${decimal(a.passed/a.examineeCount*100)}% passed)`;
  $('passThreshold').disabled=!!a.aggregateOnly;
  $('groupPercent').disabled=!!a.aggregateOnly;
  $('groupInfo').textContent=a.aggregateOnly?'Upper/lower groups require complete learner responses. The 27% setting does not apply to counts-only input.':`${a.groupPercent===27?'Kelley 27%':'Custom group fraction'}: ${a.groupSize} effective learners per tail.${!a.groupAvailable?' Discrimination unavailable (insufficient learners or identical scores).':a.boundaryTies?' Boundary ties share fractional membership; results are independent of row order.':''}`;
- $('countsFormula').textContent=a.aggregateOnly?`Class MPS = ${(a.correctPoints??a.mean*state.data.examineeCount).toFixed(2)} correct points ÷ ${(a.possiblePoints??a.total*state.data.examineeCount).toFixed(2)} possible points × 100 = ${decimal(a.mps)}%. This is the mean across all examinees, not a discrimination index.`:'';
+ $('countsFormula').textContent=a.aggregateOnly?`Class MPS = ${(a.correctPoints??a.mean*a.examineeCount).toFixed(2)} correct points ÷ ${(a.possiblePoints??a.total*a.examineeCount).toFixed(2)} possible points × 100 = ${decimal(a.mps)}%. This is the mean across all examinees, not a discrimination index.`:'';
  $('countsFormula').hidden=!a.aggregateOnly;
- $('analysisLimitations').textContent=a.optionCountsAvailable?'Difficulty and selection frequencies are calculated from option totals. Learner scores, passing rates, discrimination and reliability require individual responses. Multiple-mark response combinations cannot be inferred.':a.aggregateOnly?'Only difficulty and class mean can be estimated from legacy correct counts; distractors and learner-level statistics are unavailable.': 'Rule-based recommendations are advisory. Review each item, its question text when supplied, and the actual response distribution.';
+ $('analysisLimitations').textContent=a.optionCountsAvailable?'Difficulty and selection frequencies are calculated from option totals. Learner scores, passing rates, discrimination and reliability require individual responses. Multiple-mark response combinations cannot be inferred.':a.aggregateOnly?'Only difficulty and class mean can be estimated from correct counts; distractors and learner-level statistics are unavailable.': 'Rule-based recommendations are advisory. Review each item, its question text when supplied, and the actual response distribution.';
  renderStatisticalDetails(a);
  const counts={Retain:0,Revise:0,Review:0,Discard:0,'More data needed':0};a.perItem.forEach(i=>{counts[i.action]=(counts[i.action]||0)+1;});
  const summary=$('decisionSummary');clear(summary);
@@ -572,7 +652,7 @@ function showItem(item){$('inspectTitle').textContent=`Item ${item.item} — ${i
  if(!paperQuestion&&state.paper?.questions?.some(q=>q.number===item.item))body.append(el('p',{class:'notice'},'Conflicting test-paper numbers: review the parsed questions before linking this item.'));
  if(paperQuestion){const paper=el('div',{class:'ib-paper-in-inspect'});paper.append(el('h3',{},`Question ${item.item}`),el('p',{},paperQuestion.stem||'Stem not extracted'));for(const [letter,choice] of Object.entries(paperQuestion.options||{}))paper.appendChild(el('p',{},`${letter}. ${choice}`));body.appendChild(paper);}
  const p=el('p',{class:'detailtext'},item.reason);body.appendChild(p);
- if(state.linkedAssessment?.rows?.length){const label=el('label',{class:'ib-competency-chooser'},'Learning competency: '),sel=el('select');sel.append(el('option',{value:''},'Not mapped'));state.linkedAssessment.rows.forEach((row,i)=>{const opt=el('option',{value:String(i)},`${i+1}. ${row.text.slice(0,90)}`);sel.append(opt);});sel.value=state.competencyMap[item.item-1]===undefined?'':String(state.competencyMap[item.item-1]);sel.addEventListener('change',()=>{state.competencyMap[item.item-1]=sel.value===''?undefined:Number(sel.value);renderStatisticalDetails(state.analysis);scheduleWorkspaceSave();});label.append(sel);body.append(label);}
+ if(state.linkedAssessment?.rows?.length){const label=el('label',{class:'ib-competency-chooser'},'Learning competency: '),sel=el('select');sel.append(el('option',{value:''},'Not mapped'));state.linkedAssessment.rows.forEach((row,i)=>{const opt=el('option',{value:String(i)},`${i+1}. ${row.text.slice(0,90)}`);sel.append(opt);});sel.value=state.competencyMap[item.item-1]==null?'':String(state.competencyMap[item.item-1]);sel.addEventListener('change',()=>{state.competencyMap[item.item-1]=sel.value===''?null:Number(sel.value);state.bloomMap[item.item-1]=null;renderStatisticalDetails(state.analysis);scheduleWorkspaceSave();});label.append(sel);body.append(label);}
  if(item.options?.length){
   body.append(el('h3',{},'Option effectiveness'));
   const table=el('table',{class:'detailtable'}),head=el('tr');
@@ -643,6 +723,9 @@ $('closeItem').addEventListener('click',()=>$('itemDialog').close());$('dismissI
 ['import','edit','key','analysis'].forEach(v=>$('tab-'+v).addEventListener('click',()=>switchView(v)));
 $('manualFullStart').addEventListener('click',()=>openManual('full'));
 $('manualCountsStart').addEventListener('click',()=>openManual('option-counts'));
+$('manualCorrectStart').addEventListener('click',()=>openManual('aggregate'));
+$('editCompetencies').addEventListener('click',editCompetencies);$('attachSection').addEventListener('click',()=>void attachSection());
+$('updateTOSLink').addEventListener('click',()=>{if(state.linkedAssessment&&!state.linkedAssessment.manual)void chooseAssessment(state.linkedAssessment.id);});
 $('closeManual').addEventListener('click',()=>$('manualDialog').close());$('cancelManual').addEventListener('click',()=>$('manualDialog').close());
 $('manualSetupForm').addEventListener('submit',async e=>{e.preventDefault();const k=Number($('manualItems').value),n=Number($('manualExaminees').value);if(!Number.isInteger(k)||k<1||k>500||!Number.isInteger(n)||n<1||n>500)return alert('Choose 1–500 items and 1–500 examinees.');if(await createManual(manualStartMode,n,k,$('manualLabel').value.trim()))$('manualDialog').close();});
 $('addManualLearner').addEventListener('click',addManualLearner);

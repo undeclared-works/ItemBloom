@@ -35,7 +35,10 @@
   s.competencyMap??=[];if(!Array.isArray(s.competencyMap)||s.competencyMap.length>n||!s.competencyMap.every(v=>v==null||integer(v,0,99)))fail('competency map');
   if(s.linkedAssessment!=null){const l=s.linkedAssessment;if(!object(l)||!text(l.id)||!text(l.title)||!Array.isArray(l.rows)||!l.rows.every(r=>object(r)&&text(r.text)))fail('TOS snapshot');if(l.total!==n)fail('TOS item count');}
   if(s.paper!=null){const p=s.paper;if(!object(p)||!text(p.filename)||!Array.isArray(p.questions)||!p.questions.every(q=>object(q)&&integer(q.number,1,500)&&text(q.stem)&&object(q.options)&&Object.entries(q.options).every(([k,v])=>/^[A-J]$/.test(k)&&text(v))&&Array.isArray(q.warnings)&&q.warnings.every(text)))fail('test paper');if(p.notes!==undefined&&(!Array.isArray(p.notes)||!p.notes.every(text)))fail('paper notes');}
-  s.sectionsText??='';s.manualMode??=null;s.view??='import';if(!text(s.sectionsText)||![null,'full'].includes(s.manualMode)||!['import','edit','key','analysis'].includes(s.view))fail('workspace settings');
+  s.bloomMap??=[];if(!Array.isArray(s.bloomMap)||s.bloomMap.length>n||!s.bloomMap.every(v=>v==null||['Remembering','Understanding','Applying','Analyzing','Evaluating','Creating'].includes(v)))fail('Bloom mapping');
+   s.attachedSections??=[];s.scopeIds??=[];if(!Array.isArray(s.attachedSections)||s.attachedSections.length>100||!Array.isArray(s.scopeIds)||!s.scopeIds.every(text))fail('section scope');
+   const sectionIds=new Set([b.metadata.id]),sectionNames=new Set();for(const section of s.attachedSections){if(!object(section)||!text(section.id)||sectionIds.has(section.id)||!text(section.name)||!section.name.trim()||sectionNames.has(section.name.trim().toLowerCase())||section.metadata?.id!==section.id||section.snapshot?.attachedSections?.length||section.snapshot?.scopeIds?.length)fail('attached section identity');sectionIds.add(section.id);sectionNames.add(section.name.trim().toLowerCase());const nested=decode({metadata:section.metadata,snapshot:section.snapshot});if(nested.kind!=='workspace'||nested.record.snapshot.data.itemCount!==n)fail('attached section dimensions');section.snapshot=nested.record.snapshot;delete section.snapshot.attachedSections;delete section.snapshot.scopeIds;}if(s.scopeIds.some(id=>!sectionIds.has(id))||new Set(s.scopeIds).size!==s.scopeIds.length)fail('unknown section scope');
+   s.sectionsText??='';s.manualMode??=null;s.view??='import';if(!text(s.sectionsText)||![null,'full'].includes(s.manualMode)||!['import','edit','key','analysis'].includes(s.view))fail('workspace settings');
   if(d.keyReview!==undefined){const r=d.keyReview;if(!object(r)||!Array.isArray(r.ambiguousSources)||!r.ambiguousSources.every(text))fail('key review');array(r.items,n,'key provenance',i=>object(i)&&['missing','verified','conflicting'].includes(i.status)&&Array.isArray(i.sources)&&i.sources.every(text));}
   return {kind:'workspace',record:{metadata:b.metadata,snapshot:s}};
  }
@@ -52,7 +55,7 @@
  function prepare(decoded,choice,newId){
   if(!['copy','replace','new','cancel'].includes(choice))throw Error('Unknown restore action');if(choice==='cancel')return null;
   const record=structuredClone(decoded.record);
-  if(choice==='copy'){if(!text(newId)||newId===record.metadata.id)throw Error('A copy needs a new identity');record.metadata.id=newId;if(decoded.kind==='workspace')record.metadata.filename=(record.metadata.filename||'Analysis')+' (Restored copy)';else record.metadata.title=(record.metadata.title||'Extraction')+' (Restored copy)';}
+  if(choice==='copy'){if(!text(newId)||newId===record.metadata.id)throw Error('A copy needs a new identity');const oldId=record.metadata.id;record.metadata.id=newId;if(decoded.kind==='workspace'&&record.snapshot.scopeIds)record.snapshot.scopeIds=record.snapshot.scopeIds.map(id=>id===oldId?newId:id);if(decoded.kind==='workspace')record.metadata.filename=(record.metadata.filename||'Analysis')+' (Restored copy)';else record.metadata.title=(record.metadata.title||'Extraction')+' (Restored copy)';}
   return {kind:decoded.kind,record};
  }
  return {decode,prepare,exportWorkspace,MAX_BYTES};
