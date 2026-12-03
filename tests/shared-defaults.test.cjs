@@ -6,7 +6,7 @@ function test(name,fn){fn();scenarios++;console.log('PASS '+name);}
 const base={region:'Region II',school:'Default school',sy:'2026-2027',preparedName:'UU UUU',preparedRole:'Teacher',recommendedLabel:'Recommending approval:'};
 test('Legacy settings migrate with explicit values and preserve TOS preferences',()=>{
  const prefs={theme:'dark',dist:[40,20,20,10,5,5],header:{school:'Old TOS School',preparedName:'Old Teacher'}},legacy={school:'Shared School',teacher:'New Teacher',recommendedBy:'Recommender',recommendedRole:'Head Teacher III',threshold:72,groupPercent:27};
- const next=s.merge(prefs,legacy,base,{});eq(next.header.school,'Shared School');eq(next.header.preparedName,'New Teacher');eq(next.header.recommendedName,'Recommender');eq(next.header.recommendedRole,'Head Teacher III');eq(next.analysisDefaults.threshold,72);eq(next.theme,'dark');eq(next.dist,prefs.dist);eq(next.sharedReportVersion,1);eq(prefs.header.school,'Old TOS School');
+ const next=s.merge(prefs,legacy,base,{});eq(next.header.school,'Shared School');eq(next.header.preparedName,'New Teacher');eq(next.header.recommendedName,'Recommender');eq(next.header.recommendedRole,'Head Teacher III');eq(next.analysisDefaults.threshold,72);eq(next.theme,'dark');eq(next.dist,undefined);eq(next.tosDefaults.bloomDistribution,[40,20,20,10,5,5]);eq(next.sharedReportVersion,1);eq(prefs.header.school,'Old TOS School');
  eq(s.read(next,{...legacy,school:'Stale'},base).school,'Shared School');eq(s.headerFor(next,legacy,base).sy,'2026-2027');
 });
 test('Both modules receive shared school identity, custom logo and signatories',()=>{
@@ -18,4 +18,12 @@ test('Explicit blank signatory and logo reset, invalid values rejected',()=>{
  for(const bad of [{logoData:'https://example.com/x.png'},{threshold:101},{groupPercent:0},{includeNotes:'true'},{orientation:'invalid'}]){let rejected=false;try{s.merge(second,{},base,bad)}catch{rejected=true;}ok(rejected);}
 });
 test('Bundled original PNG requires no fetch',()=>{ok(s.validLogo(s.defaultLogo));ok(s.defaultLogo.startsWith('data:image/png;base64,iVBORw0KGgo'));ok(s.defaultLogo.length>19000);});
+test('New TOS defaults disregard last encoded Bloom quotas; placement alone is remembered',()=>{
+ const previous={dist:[10,10,20,20,20,20],theme:'sage',header:{school:'Shared school'}};
+ eq(s.read(previous,{},base).bloomDistribution,[40,20,20,10,5,5]);
+ const settings=s.merge(previous,{},base,{bloomDistribution:[30,30,10,10,10,10],numbering:'vertical'});
+ const edited=s.placementPreference(settings,'horizontal');eq(s.read(edited,{},base).bloomDistribution,[30,30,10,10,10,10]);eq(s.read(edited,{},base).numbering,'horizontal');eq(s.read(settings,{},base).numbering,'vertical');
+ eq(edited.theme,'sage');eq(edited.header.school,'Shared school');
+ let rejected=false;try{s.merge(settings,{},base,{bloomDistribution:[30,30,10,10,10,9]})}catch{rejected=true;}ok(rejected);
+});
 console.log('Shared defaults acceptance: '+scenarios+' scenarios, '+checks+' assertions passed.');

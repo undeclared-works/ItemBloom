@@ -23,6 +23,9 @@ from docx.oxml.ns import qn
 sig_tables = [t for t in doc.tables if any('C Recommender' in c.text for row in t.rows for c in row.cells)]
 assert sig_tables and all(len(t.rows) == 1 and t.rows[0]._tr.trPr.find(qn('w:cantSplit')) is not None for t in sig_tables)
 assert all(sheet.page_setup.fitToWidth == 1 for sheet in wb)
+for sheet in wb:
+    signature_rows = [row for row in sheet if any('C Recommender' in str(c.value or '') for c in row)]
+    assert signature_rows and all(any('Recommending approval:' in str(c.value or '') and 'C Recommender' in str(c.value or '') and 'Head Teacher III' in str(c.value or '') for c in row) for row in signature_rows)
 for name in ['A Teacher','B Checker','C Recommender','D Approver']:
     for filename in ['report.pdf','pagination.pdf']:
         pages = [p.extract_text() or '' for p in PdfReader(p / filename).pages]
