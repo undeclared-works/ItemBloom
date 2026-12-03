@@ -22,17 +22,21 @@ function metadata(a,snapshot,settings={}){
  return meta;
 }
 function priorityRows(a,snapshot,threshold){
- const map=snapshot.competencyMap||[];
+ const map=snapshot.competencyMap||[],sources=snapshot.reportLearnerSections,rows=snapshot.linkedAssessment?.rows||[];
+ let targets=null;
+ if(!a.aggregateOnly&&Array.isArray(sources)&&sources.length&&sources.reduce((sum,s)=>sum+s.data.examineeCount,0)===a.examineeCount&&sources.every(s=>!['aggregate','option-counts'].includes(s.data.entryMode))){
+  const parser=globalThis.ItemBloomParser;if(parser?.learnerCompetencyEvidence){targets=rows.map(()=>0);for(const s of sources){const values=parser.learnerCompetencyEvidence(s.data,s.key,snapshot.points,snapshot.modes,Array(s.data.itemCount).fill(snapshot.choiceCount),rows,map,threshold);values.forEach((v,i)=>{if(v)targets[i]+=v.below;});}}
+ }
  return (a.competencyMastery?.rows||[]).filter(c=>c.mastery!==null&&c.mastery<threshold).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index).map(c=>({
   id:String(c.id??c.index),competency:c.text,items:itemNums(map,a.perItem,c.index),mastery:c.mastery,interpretation:c.interpretation,
   strategy:c.mastery<35?'Explicit reteaching; model and guide practice':c.mastery<50?'Small-group guided practice and corrective feedback':'Focused review, worked examples and independent practice',
   activity:'Review the assessed skill using examples; practice aligned tasks; administer a short follow-up assessment.',
-  target:'Learners in the selected section(s) needing support; teacher verifies placement.',
+  target:targets?targets[c.index]+' of '+a.examineeCount+' examinees scored below '+threshold+'% on this mapped competency; teacher verifies placement.':'Learners in the selected section(s) needing support; teacher verifies placement.',
   timeline:'1–2 weeks (adjust as needed)',responsible:'Subject teacher',success:'At least '+threshold+'% on a comparable competency-aligned follow-up assessment.'
  }));
 }
 function interventionKey(a,snapshot,threshold){
- return JSON.stringify({scope:(a.scope?.sections||[]).map(s=>[s.id,s.examinees]).sort((x,y)=>String(x[0]).localeCompare(String(y[0]))),threshold,rows:priorityRows(a,snapshot,threshold).map(r=>[r.id,r.competency,r.items,r.mastery]),methodology:a.methodology.version});
+ return JSON.stringify({scope:(a.scope?.sections||[]).map(s=>[s.id,s.examinees]).sort((x,y)=>String(x[0]).localeCompare(String(y[0]))),threshold,rows:priorityRows(a,snapshot,threshold).map(r=>[r.id,r.competency,r.items,r.mastery,r.target]),methodology:a.methodology.version});
 }
 function interventionPlan(a,snapshot,settings={}){
  const threshold=finite(settings.interventionThreshold)&&settings.interventionThreshold>=0&&settings.interventionThreshold<=100?settings.interventionThreshold:75;
@@ -93,7 +97,7 @@ function build(a,snapshot,settings={},selected=order){
  }
  if(avail.intervention.available){
   const parts=plan.rows.length?[section('Priority competencies and proposed instructional actions',table(['Learning competency / baseline','Items','Suggested strategy and activity','Target group','Timeline / responsible','Success indicator'],plan.rows.map(r=>[r.competency+'\n'+pct(r.mastery)+' · '+r.interpretation,r.items,r.strategy+'\n'+r.activity,r.target,r.timeline+'\n'+r.responsible,r.success])))]:[section('Intervention priorities',null,['No mapped competency fell below the selected '+plan.threshold+'% planning threshold. Maintain instruction and monitor learning.'])];
-  add(doc('intervention',parts,['Planning threshold: '+plan.threshold+'% (editable; separate from learner proficiency and class criterion). Proposed activities require teacher review and follow-up evidence. Priority competencies are class-level findings, not a diagnosis of individual learners.',masteryNote,...notesSmall]));
+  add(doc('intervention',parts,['Planning threshold: '+plan.threshold+'% (editable; separate from learner proficiency and class criterion). Proposed activities require teacher review and follow-up evidence. Priority competencies are class-level findings. Any computed target-group count refers only to scores below the planning threshold on mapped items, not a diagnosis of individual learners.',masteryNote,...notesSmall]));
  }
  return {version:'1.0.0',meta,reports,plan,availability:avail};
 }
