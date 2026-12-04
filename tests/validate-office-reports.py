@@ -63,5 +63,5 @@ for label, val, fmt in [('∑pᵢqᵢ', .6875, '0.000000'), ('Binary-score popul
     cells = [row[1] for row in rw.iter_rows() if row[0].value == label]
     assert len(cells) == 1 and cells[0].data_type == 'n' and abs(cells[0].value-val)<1e-12 and cells[0].number_format == fmt, label
 assert all(sheet.oddFooter.right.text == 'Page &P of &N' for sheet in wb)
-assert any(c.data_type == 'n' and c.number_format == '0.00%' for row in wb['Class performance'] for c in row)
+assert any(c.data_type == 'n' and c.number_format == '0.00%' for row in wb['Class Summary'] for c in row)
 print('Page numbering, heading repetition, editable numeric cells and KR-20 breakdown verified.')
