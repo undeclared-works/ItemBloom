@@ -181,8 +181,6 @@ body[data-theme="dark"]{color-scheme:dark}
 .tabs{border-color:var(--border)}
 .tab{flex:0 0 auto;background:var(--field);border-color:var(--border);color:var(--text)}
 .tab.active{background:var(--accent);border-color:var(--accent);color:var(--button-ink)}
-.tab.analysis-run:not(:disabled){background:#ffae06;border-color:#e69610;color:#172e48;font-weight:800}
-.tab.analysis-run:not(:disabled):hover{background:#f39700;border-color:#e18800}
 .readiness{margin:5px 0 10px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--soft);color:var(--heading)}
 .readiness:empty{display:none}
 .empty-state,.metric,.analysiscontrols,.actionbox,.ib-optional-panel,.keybar,.bulkkeys,.dropzone,.keygridwrap,.gridwrap,.ib-paper-in-inspect,.detailtext,.ib-section-setting,.ib-count-cell,.ib-option-count-card,.ib-report-option,.ib-intervention-card,.ib-settings-signature,.ib-manual-actions,.key-card,.ib-paper-in-inspect,.scoring-help{background:var(--surface);border-color:var(--border);color:var(--text)}
@@ -208,9 +206,26 @@ tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbo
 .ib-response-editor-toolbar>label,.ib-multi-toggle,.ib-option-count-fields label,.ib-count-foot{color:var(--muted)}
 .ib-competency-chooser select,.ib-answer-select,.ib-manual-actions button,.ib-clear-answer{border-color:var(--border)}
 .ib-competency-chooser select,.ib-answer-select{background:var(--field);color:var(--text)}
-.ib-optional-panel #editCompetencies{background:#3976a9;border-color:#326b99;color:#fff}
-.ib-optional-panel #editCompetencies:hover:not(:disabled){background:#2f6796;border-color:#285b87}
-.ib-optional-panel #editCompetencies:focus-visible{outline:2px solid #75b8ec;outline-offset:2px}
 
-#manualCorrectStart{background:#cae65a;border-color:#97ad2f;color:#25310e}
-#manualCorrectStart:hover:not(:disabled){background:#b9d746}
+.ib-optional-panel #editCompetencies,#manualCorrectStart{background:#cae65a;border-color:#97ad2f;color:#25310e}
+.ib-optional-panel #editCompetencies:hover:not(:disabled),#manualCorrectStart:hover:not(:disabled){background:#b9d746}
+
+/* The step strip sits directly beneath the shared app header. */
+.tabs{display:block;position:sticky;top:0;z-index:8;background:var(--step-strip,var(--surface));backdrop-filter:blur(18px);padding:0;margin:0;border-bottom:1px solid var(--border)}
+.step-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;max-width:1210px;margin:auto;padding:7px 20px}
+.tabs .tab{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:9px 7px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:500;line-height:1.25}
+.step-no{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#eff3ef;color:#476d55}
+.tabs .tab.active,.tabs .tab:hover:not(:disabled){background:var(--step-current,var(--soft));color:var(--step-text,var(--heading))}
+.tab.active .step-no{background:var(--step-marker,var(--accent));color:white}
+.tabs .tab:focus-visible{outline:2px solid var(--step-marker,var(--accent));outline-offset:-2px}
+.layout{max-width:1210px;padding:12px 20px 28px}
+.head{margin-bottom:9px}
+.head h1{font-size:20px;font-weight:600}
+.view{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:clamp(12px,2vw,22px)}
+.ib-analysis-settings{border:1px solid var(--border);border-radius:15px}
+.ib-analysis-settings .ib-report-fields label,.ib-analysis-settings .dialogbody>label{color:var(--text)}
+.ib-analysis-settings :is(input:not([type=checkbox]),select,textarea){background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px}
+.ib-analysis-settings input[type=checkbox]{accent-color:var(--step-marker,var(--accent))}
+.ib-analysis-settings .ib-method-info{border-color:var(--border);background:var(--soft)}
+.ib-analysis-settings .ib-method-info a{color:var(--heading)}
+@media(max-width:680px){.step-row{padding:4px;gap:2px}.tabs .tab{flex-direction:column;gap:3px;padding:5px 2px;font-size:11px;white-space:normal}.layout{padding:10px}.view{padding:10px}}
