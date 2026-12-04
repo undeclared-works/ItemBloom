@@ -17,9 +17,17 @@ test('Adaptive reports, native exports and saved intervention draft',{timeout:12
    const home=await session.newPage();
    await home.goto('http://127.0.0.1:'+server.address().port+'/ItemBloom/');
    await home.locator('#themeToggle').click();
+   await home.locator('#themeSelect').selectOption(saving?'campus':'dark');
+   if(!(await home.locator('#homeAnalysisSettings').isVisible()))await home.locator('#themeToggle').click();
    await home.locator('#homeAnalysisSettings').click();
    const settings=home.frameLocator('iframe[title="Item Analysis"]').locator('.ib-analysis-settings');
    const school=settings.getByLabel('School',{exact:true}),preset=settings.getByLabel('Statistical interpretation preset',{exact:true});
+   await settings.waitFor();
+   const analysisSteps=home.frameLocator('iframe[title="Item Analysis"]').locator('.tabs');
+   const background=node=>getComputedStyle(node).backgroundColor;
+   assert.equal(await analysisSteps.evaluate(background),await home.locator('.stepbar').evaluate(background));
+   assert.equal(await analysisSteps.locator('.tab.active').evaluate(background),await home.locator('.step.active').evaluate(background));
+   assert.equal(await analysisSteps.locator('.tab.active .step-no').evaluate(background),await home.locator('.step.active .step-no').evaluate(background));
    if(saving){
     await school.fill('Persistent School');await preset.selectOption('deped-bea');
     await settings.getByRole('button',{name:'Save defaults'}).click();
