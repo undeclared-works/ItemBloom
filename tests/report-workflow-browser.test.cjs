@@ -24,10 +24,12 @@ test('Adaptive reports, native exports and saved intervention draft',{timeout:12
    const school=settings.getByLabel('School',{exact:true}),preset=settings.getByLabel('Statistical interpretation preset',{exact:true});
    await settings.waitFor();
    const analysisSteps=home.frameLocator('iframe[title="Item Analysis"]').locator('.tabs');
+   const tos=await session.newPage();
+   await tos.goto(home.url());await tos.locator('#newAssessment').click();
    const background=node=>getComputedStyle(node).backgroundColor;
-   assert.equal(await analysisSteps.evaluate(background),await home.locator('.stepbar').evaluate(background));
-   assert.equal(await analysisSteps.locator('.tab.active').evaluate(background),await home.locator('.step.active').evaluate(background));
-   assert.equal(await analysisSteps.locator('.tab.active .step-no').evaluate(background),await home.locator('.step.active .step-no').evaluate(background));
+   assert.equal(await analysisSteps.evaluate(background),await tos.locator('.stepbar').evaluate(background));
+   assert.equal(await analysisSteps.locator('.tab.active').evaluate(background),await tos.locator('.step.active').evaluate(background));
+   assert.equal(await analysisSteps.locator('.tab.active .step-no').evaluate(background),await tos.locator('.step.active .step-no').evaluate(background));
    if(saving){
     await school.fill('Persistent School');await preset.selectOption('deped-bea');
     await settings.getByRole('button',{name:'Save defaults'}).click();
