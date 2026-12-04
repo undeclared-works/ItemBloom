@@ -209,6 +209,77 @@ function htmlTable(t,repeat){
  const head='<thead><tr>'+t.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead>';
  return '<table class="'+esc(t.layout||'')+'">'+head+'<tbody>'+rows+'</tbody></table>';
 }
+function paginateReports(pageWidth, pageHeight, repeatHeadings) {
+ const doc = document;
+ const body = doc.body;
+ body.classList.add('measuring-reports');
+ body.style.setProperty('--paper-width', pageWidth + 'mm');
+ body.style.setProperty('--paper-height', pageHeight + 'mm');
+ for (const report of body.querySelectorAll(':scope > .report')) {
+  if (report.dataset.paginated || !report.children.length) continue;
+  let page;
+  function startPage(continuation = false) {
+   page = report.cloneNode(false);
+   page.dataset.paginated = 'true';
+   if (continuation) {
+    page.classList.remove('has-school-header');
+    page.classList.add('no-header');
+   }
+   report.before(page);
+  }
+  function fits() {
+   const limit = parseFloat(getComputedStyle(page).maxBlockSize);
+   page.style.maxBlockSize = 'none';
+   const height = page.getBoundingClientRect().height;
+   page.style.removeProperty('max-block-size');
+   return height <= limit - 2;
+  }
+  startPage();
+  for (const block of [...report.children]) {
+   const hasContent = page.childElementCount > 0;
+   page.append(block);
+   if (fits()) continue;
+   const table = block.matches('section') && block.querySelector(':scope > table');
+   if (!table || !table.tBodies[0]?.rows.length) {
+    if (hasContent && !block.matches('header, .meta-six')) {
+     startPage(true);
+     page.append(block);
+    }
+    continue;
+   }
+   block.remove();
+   const rows = [...table.tBodies[0].rows];
+   let section, rowGroup;
+   function startTable(continuation) {
+    section = block.cloneNode(!continuation);
+    const fragment = continuation ? table.cloneNode(false) : section.querySelector(':scope > table');
+    if (continuation) {
+     if (repeatHeadings && table.tHead) fragment.append(table.tHead.cloneNode(true));
+     fragment.createTBody();
+     section.append(fragment);
+    }
+    rowGroup = fragment.tBodies[0];
+    rowGroup.replaceChildren();
+    page.append(section);
+   }
+   startTable(false);
+   for (const [index, row] of rows.entries()) {
+    const hasRows = rowGroup.rows.length > 0;
+    rowGroup.append(row);
+    if (fits() || (!hasRows && page.childElementCount === 1)) continue;
+    row.remove();
+    const keepHeading = !hasRows;
+    if (keepHeading) section.remove();
+    startPage(true);
+    if (keepHeading) page.append(section);
+    else startTable(index > 0);
+    rowGroup.append(row);
+   }
+  }
+  report.remove();
+ }
+ body.classList.remove('measuring-reports');
+}
 function html(bundle,{landscape=false,preview=false}={}){
  const m=bundle.meta;
  const signature=()=>signatures(m).length?'<table class="signatures" role="presentation"><tbody><tr>'+signatures(m).map(([label,v,role])=>'<td><span>'+esc(label)+'</span><b>'+esc(v)+'</b>'+(role?'<span>'+esc(role)+'</span>':'')+'</td>').join('')+'</tr></tbody></table>':'';
@@ -218,10 +289,10 @@ function html(bundle,{landscape=false,preview=false}={}){
   let signed=false,legendsPlaced=false;const parts=r.parts.map((p,index)=>'<section><h2>'+esc(p.title)+'</h2>'+p.paragraphs.map(v=>'<p>'+lines(v)+'</p>').join('')+(p.table?htmlTable(p.table,m.repeatTableHeadings):'')+'</section>'+(r.signatureAfterPart===index?(signed=true,signature()):'')+(r.legendsAfterPart===index?(legendsPlaced=true,legend()):'')).join('');
   const reportHeader=r.omitHeader&&!r.schoolHeaderOnly?'':'<header>'+(validLogo(m.logoData)?'<img class="school-logo" alt="Report logo" src="'+esc(m.logoData)+'">':'')+'<div class="agency"><div class="agency-republic">Republic of the Philippines</div><div class="agency-department">Department of Education</div>'+[['region',m.region],['division',m.division],['school',m.school],['town',m.town]].filter(([,value])=>value).map(([key,value])=>'<div class="agency-'+key+'">'+esc(value)+'</div>').join('')+'</div>'+(r.schoolHeaderOnly?'':'<h1>'+esc(r.title)+'</h1>')+'<p class="assessment">&nbsp;</p></header>';
   const reportMeta=r.omitHeader?'':meta;
-  return '<article class="report '+(r.omitHeader?'no-header ':'has-school-header ')+(r.layout==='final-summary'?'final-summary':'')+(r.layout==='final-mastery'?' final-mastery':'')+'">'+reportHeader+reportMeta+parts+(!legendsPlaced?legend():'')+(m.includeNotes&&r.notes.length?'<aside><h2>Notes and interpretation</h2>'+r.notes.map(n=>'<p>'+lines(n)+'</p>').join('')+'</aside>':'')+(!signed&&!r.omitSignatures?signature():'')+'</article>';
+  return '<article class="report '+(reportHeader?'has-school-header ':'no-header ')+(r.layout==='final-summary'?'final-summary':'')+(r.layout==='final-mastery'?' final-mastery':'')+'">'+reportHeader+reportMeta+parts+(!legendsPlaced?legend():'')+(m.includeNotes&&r.notes.length?'<aside><h2>Notes and interpretation</h2>'+r.notes.map(n=>'<p>'+lines(n)+'</p>').join('')+'</aside>':'')+(!signed&&!r.omitSignatures?signature():'')+'</article>';
  }).join('');
  const previewCSS=preview?'@media screen{.preview-mode{width:'+(landscape?'297mm':'210mm')+';margin:0;background:#dce7ef;padding:0 0 8mm}.preview-mode .report{width:'+(landscape?'297mm':'210mm')+';min-height:'+(landscape?'210mm':'297mm')+';max-width:none;margin:0 0 8mm;padding:7.62mm 12.7mm 12.7mm;background:#fff;color:#151515;box-shadow:0 5px 22px rgba(19,42,58,.22);overflow:visible}.preview-mode .report+.report{break-before:auto;page-break-before:auto}.preview-mode .report.no-header{padding-top:31.75mm}.preview-mode .report:empty:after{content:"Select one or more reports to see the printable pages.";display:block;color:#526576;text-align:center;padding-top:45mm;font:11pt Arial,sans-serif}}':'';
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ItemBloom Formal Reports</title><style>@page school-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:7.62mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}@page no-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:31.75mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}*{box-sizing:border-box}body{margin:0;color:#151515;background:white;font:9pt Arial,sans-serif;line-height:1.2}.report{page:school-header;max-width:100%;padding:0}.report.no-header{page:no-header}.report+.report{break-before:page;page-break-before:always}header{text-align:center;margin:0 0 4px}.school-logo{width:auto;height:42px;max-width:62px;object-fit:contain;display:block;margin:0 auto 3px}.agency{font:600 11px/1.12 Arial,sans-serif}.agency-republic,.agency-department{font:400 16px/1.08 "Old English Text MT","UnifrakturCook","Cloister Black",Georgia,serif;letter-spacing:-.5px}.agency-department{font-size:18px}.agency-region{font:700 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-division{font:400 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-school{font:700 14px/1.1 Arial,sans-serif;margin-top:4px}.agency-town{font:400 11px/1.2 Arial,sans-serif;margin-top:3px}.assessment{font-weight:600;margin:0;min-height:10px}h1{font-size:14pt;text-transform:uppercase;margin:13px 0 1px}h2{font-size:9.5pt;margin:8px 0 4px;break-after:avoid;page-break-after:avoid}.assessment{font-weight:600;margin:0;min-height:10px}p{margin:2px 0}table{border-collapse:collapse;width:100%;table-layout:auto;margin:4px 0 9px;font-size:8pt}th,td{border:1px solid #555;text-align:left;vertical-align:top;padding:2px 3px;overflow-wrap:anywhere}th{background:#eee;font-weight:700}td:first-child{font-weight:500}thead{display:'+(m.repeatTableHeadings?'table-header-group':'table-row-group')+'}tr{break-inside:avoid;page-break-inside:avoid}.meta-six{table-layout:fixed;font-size:8pt;margin:3px 0 5px}.meta-six th,.meta-six td{border:0;border-bottom:1px solid #bbb;padding:2px 4px;vertical-align:top}.meta-six th{width:12%;background:white;font-weight:700}.meta-six td{width:21.333%;overflow-wrap:anywhere}.metric-grid{table-layout:fixed}.metric-grid td:nth-child(odd){font-weight:700;background:#f5f5f5;width:13%}.metric-grid td:nth-child(even){width:12%}.proficiency-distribution,.competency-distribution{table-layout:fixed;text-align:center}.proficiency-distribution th,.competency-distribution th{text-align:center;font-size:7pt;line-height:1.05;overflow-wrap:anywhere}.proficiency-distribution td,.competency-distribution td{text-align:center}.proficiency-distribution td:first-child,.competency-distribution td:first-child{font-weight:700;text-align:left}.competency-distribution th:first-child{width:9%}.competency-distribution th:not(:first-child){width:11.375%}.final-summary section{break-inside:auto}.final-summary .signatures{margin:4px 0 5px}.final-summary section:has(.metric-grid){break-inside:avoid}.final-mastery .signatures{margin-top:24px}.legend,aside{font-size:7.5pt;line-height:1.2}.legend h2,aside h2{margin:4px 0 2px}.signatures{width:100%;table-layout:fixed;margin:12px 0 8px;break-inside:avoid!important;page-break-inside:avoid!important}.signatures tbody,.signatures tr,.signatures td{break-inside:avoid!important;page-break-inside:avoid!important}.signatures td{text-align:center;border:0;padding:2px 5px;overflow-wrap:anywhere;vertical-align:top;font:11px Arial,sans-serif}.signatures b{display:block;border:0;margin:28px 0 2px;font-size:11px}.signatures span{display:block;font-size:10px}.signatures span:first-child{font-style:italic;color:#666}@media print{body{print-color-adjust:economy;-webkit-print-color-adjust:economy}th,.metric-grid td:nth-child(odd){background:#eee}}'+previewCSS+'</style></head><body class="'+(preview?'preview-mode':'')+'">'+(preview&&!bundle.reports.length?'<article class="report"></article>':'')+content+'</body></html>';
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ItemBloom Formal Reports</title><style>@page school-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:7.62mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}@page no-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:31.75mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}*{box-sizing:border-box}body{margin:0;color:#151515;background:white;font:9pt Arial,sans-serif;line-height:1.2}.report{page:school-header;max-width:100%;padding:0}.report.no-header{page:no-header}.report+.report{break-before:page;page-break-before:always}header{text-align:center;margin:0 0 4px}.school-logo{width:auto;height:42px;max-width:62px;object-fit:contain;display:block;margin:0 auto 3px}.agency{font:600 11px/1.12 Arial,sans-serif}.agency-republic,.agency-department{font:400 16px/1.08 "Old English Text MT","UnifrakturCook","Cloister Black",Georgia,serif;letter-spacing:-.5px}.agency-department{font-size:18px}.agency-region{font:700 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-division{font:400 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-school{font:700 14px/1.1 Arial,sans-serif;margin-top:4px}.agency-town{font:400 11px/1.2 Arial,sans-serif;margin-top:3px}.assessment{font-weight:600;margin:0;min-height:10px}h1{font-size:14pt;text-transform:uppercase;margin:13px 0 1px}h2{font-size:9.5pt;margin:8px 0 4px;break-after:avoid;page-break-after:avoid}.assessment{font-weight:600;margin:0;min-height:10px}p{margin:2px 0}table{border-collapse:collapse;width:100%;table-layout:auto;margin:4px 0 9px;font-size:8pt}th,td{border:1px solid #555;text-align:left;vertical-align:top;padding:2px 3px;overflow-wrap:anywhere}th{background:#eee;font-weight:700}td:first-child{font-weight:500}thead{display:'+(m.repeatTableHeadings?'table-header-group':'table-row-group')+'}tr{break-inside:avoid;page-break-inside:avoid}.meta-six{table-layout:fixed;font-size:8pt;margin:3px 0 5px}.meta-six th,.meta-six td{border:0;border-bottom:1px solid #bbb;padding:2px 4px;vertical-align:top}.meta-six th{width:12%;background:white;font-weight:700}.meta-six td{width:21.333%;overflow-wrap:anywhere}.metric-grid{table-layout:fixed}.metric-grid td:nth-child(odd){font-weight:700;background:#f5f5f5;width:13%}.metric-grid td:nth-child(even){width:12%}.proficiency-distribution,.competency-distribution{table-layout:fixed;text-align:center}.proficiency-distribution th,.competency-distribution th{text-align:center;font-size:7pt;line-height:1.05;overflow-wrap:anywhere}.proficiency-distribution td,.competency-distribution td{text-align:center}.proficiency-distribution td:first-child,.competency-distribution td:first-child{font-weight:700;text-align:left}.competency-distribution th:first-child{width:9%}.competency-distribution th:not(:first-child){width:11.375%}.final-summary section{break-inside:auto}.final-summary .signatures{margin:4px 0 5px}.final-summary section:has(.metric-grid){break-inside:avoid}.final-mastery .signatures{margin-top:24px}.legend,aside{font-size:7.5pt;line-height:1.2}.legend h2,aside h2{margin:4px 0 2px}.signatures{width:100%;table-layout:fixed;margin:12px 0 8px;break-inside:avoid!important;page-break-inside:avoid!important}.signatures tbody,.signatures tr,.signatures td{break-inside:avoid!important;page-break-inside:avoid!important}.signatures td{text-align:center;border:0;padding:2px 5px;overflow-wrap:anywhere;vertical-align:top;font:11px Arial,sans-serif}.signatures b{display:block;border:0;margin:28px 0 2px;font-size:11px}.signatures span{display:block;font-size:10px}.signatures span:first-child{font-style:italic;color:#666}@media print{body{print-color-adjust:economy;-webkit-print-color-adjust:economy}th,.metric-grid td:nth-child(odd){background:#eee}}'+previewCSS+'.report{display:flow-root}.measuring-reports .report{width:calc(var(--paper-width) - 25.4mm);min-height:0;padding:0;max-block-size:calc(var(--paper-height) - 20.32mm)}.measuring-reports .report.no-header{padding:0;max-block-size:calc(var(--paper-height) - 44.45mm)}</style></head><body class="'+(preview?'preview-mode':'')+'">'+(preview&&!bundle.reports.length?'<article class="report"></article>':'')+content+'<script>('+paginateReports.toString()+')('+(landscape?'297,210':'210,297')+','+(m.repeatTableHeadings===true)+')</script></body></html>';
 }
 return {titles,order,available,metadata,headerValues,signatures,validLogo,interventionPlan,build,html,esc,cellKind,formatCell,reportFields,competencyDistribution,legacyCompetencyLevel};
 });

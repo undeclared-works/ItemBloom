@@ -861,6 +861,7 @@ async function openReportDialog(){
   return {...fields,selected,orientation:orientation.value,interventionThreshold:plan.threshold,plan:{key:plan.key,rows:plan.rows.map(r=>({...r}))}};
  }
  function regenerate(){
+  clearTimeout(previewTimer);
   if(generation!==workspaceGeneration||state.analysis!==analysis)throw Error('Analysis changed. Close this dialog and generate the reports again.');
   const next=settings();bundle=reports.build(analysis,snapshot,{...next,resolvedLogo:logo},next.selected);
   previewLandscape=next.orientation==='landscape';previewPageWidth=previewLandscape?1123:794;previewPageHeight=previewLandscape?794:1123;
@@ -876,7 +877,7 @@ async function openReportDialog(){
  print.onclick=()=>guard(()=>{if(dirty||!bundle){printPending=true;try{regenerate();}catch(e){printPending=false;throw e;}}else{preview.contentWindow.focus();preview.contentWindow.print();}});
  word.onclick=()=>guard(()=>{const next=regenerate();download(office.docx(bundle,next.orientation==='landscape'),'application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx');});
  excel.onclick=()=>guard(()=>{regenerate();download(office.xlsx(bundle),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx');});
- close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{printPending=false;dialog.remove();},{once:true});
+ close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{clearTimeout(previewTimer);printPending=false;dialog.remove();},{once:true});
  const toolbar=el('div',{class:'ib-report-toolbar'});toolbar.append(save,print,word,excel,close);const title=el('div',{class:'ib-report-title'});title.append(el('h2',{},'Formal reports'),el('p',{class:'subtle'},'Select reports to preview the pages as they will print. Only supported statistics appear in final documents.'));const previewHeading=el('div',{class:'ib-report-preview-heading'});previewHeading.append(el('strong',{},'Preview'),previewTools);body.append(title,controls,toolbar,status,previewHeading,previewViewport);dialog.append(body);document.body.append(dialog);syncReportTheme();let themeObserver=null;try{themeObserver=new MutationObserver(syncReportTheme);themeObserver.observe(window.parent.document.body,{attributes:true,attributeFilter:['data-theme']});}catch{}renderPlan();dialog.showModal();guard(regenerate);requestAnimationFrame(fitPreview);dialog.addEventListener('close',()=>themeObserver?.disconnect(),{once:true});
 }
 async function openAnalysisSettings(){
