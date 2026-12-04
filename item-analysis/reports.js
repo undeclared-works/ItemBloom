@@ -6,8 +6,14 @@ const order=Object.keys(titles),finite=Number.isFinite,round=x=>finite(x)?Number
 const fmt=x=>finite(x)?x.toFixed(2):'',pct=x=>finite(x)?x.toFixed(2)+'%':'';
 const labels={full:'Individual responses',options:'Option frequency counts',correct:'Correct response counts'};
 const clean=x=>String(x??'').trim();
-function available(a){
- const scored=a.perItem.filter(i=>i.p!==null),cm=a.competencyMastery?.rows.filter(c=>c.mastery!==null)||[],evidence=scored.some(i=>['Review','Improve','Revise','Reject','Discard'].includes(i.action)||i.flags?.some(f=>f.startsWith('Negative')||f.startsWith('Extreme')||f==='Review distractors'));
+function masteryFromSnapshot(a,snapshot){
+ if(a.competencyMastery?.rows)return a.competencyMastery;
+ const rows=snapshot?.linkedAssessment?.rows,points=snapshot?.points,map=snapshot?.competencyMap;
+ if(!Array.isArray(rows)||!rows.length||!Array.isArray(points)||!Array.isArray(map))return null;
+ try{return globalThis.ItemBloomParser.competencyMastery(a,points,rows,map);}catch{return null;}
+}
+function available(a,snapshot){
+ const scored=a.perItem.filter(i=>i.p!==null),cm=masteryFromSnapshot(a,snapshot)?.rows.filter(c=>c.mastery!==null)||[],evidence=scored.some(i=>['Review','Improve','Revise','Reject','Discard'].includes(i.action)||i.flags?.some(f=>f.startsWith('Negative')||f.startsWith('Extreme')||f==='Review distractors'));
  const yes=()=>({available:true,reason:'',status:'Available'}),no=(reason,status='Not Available')=>({available:false,reason,status});
  return {performance:yes(),mastery:cm.length?yes():no('Map at least one scored item to a learning competency.'),items:yes(),distractors:(a.optionCountsAvailable||!a.aggregateOnly)&&scored.some(i=>i.options?.length)?yes():no('Option-selection frequencies are required for every selected section.'),reliability:finite(a.kr20)?yes():no(a.reliability?.reason||'Complete learner responses and nonzero binary-score variance required.'),consolidated:a.scope?.sections?.length>1?yes():no('Select at least two sections of the same assessment.','Not Applicable'),reconstruction:evidence?yes():no('No scored items currently have evidence-based Review or Revise recommendations.','Not Applicable'),intervention:cm.length?yes():no('Competency mastery requires mapped scored items.')};
 }
@@ -34,7 +40,7 @@ const reportMasteryProfile={preset:'isabela-bea'};
 const reportMasteryLegend='Mastered ≥96%; Closely Approximating Mastery 86–<96%; Moving Towards Mastery 66–<86%; Average Mastery 35–<66%; Low Mastery 15–<35%; Very Low Mastery 5–<15%; Absolutely No Mastery 0–<5%.';
 function reportMasteryBand(c){if(c.mastery==null)return null;return c.beaMasteryInterpretation??globalThis.ItemBloomStatProfile.band(c.mastery,reportMasteryProfile,'mastery');}
 // Reuse the frozen engine's exact integer-ratio classification on the original mapped points. Keep the active response-proficiency scale.
-function reportMastery(a,snapshot){if(!a.competencyMastery)return null;const canonical=globalThis.ItemBloomParser.competencyMastery({...a,profile:reportMasteryProfile},snapshot.points,snapshot.linkedAssessment?.rows||[],snapshot.competencyMap||[]);return {...a.competencyMastery,rows:a.competencyMastery.rows.map(c=>({...c,beaMasteryInterpretation:canonical.rows[c.index]?.interpretation??null}))};}
+function reportMastery(a,snapshot){const mastery=masteryFromSnapshot(a,snapshot);if(!mastery)return null;const canonical=globalThis.ItemBloomParser.competencyMastery({...a,profile:reportMasteryProfile},snapshot.points,snapshot.linkedAssessment?.rows||[],snapshot.competencyMap||[]);return {...mastery,rows:mastery.rows.map(c=>({...c,beaMasteryInterpretation:canonical.rows[c.index]?.interpretation??null}))};}
 function legacyCompetencyLevel(c){
  if(!Number.isSafeInteger(c.correctResponses)||!Number.isSafeInteger(c.possibleResponses)||c.possibleResponses<=0||c.correctResponses<0||c.correctResponses>c.possibleResponses)return null;
  const earned=BigInt(c.correctResponses)*100n,total=BigInt(c.possibleResponses),band=gadgetMasteryLower.findIndex(v=>earned>=BigInt(v)*total);
@@ -118,7 +124,7 @@ function reviewEvidence(i){
 }
 function build(a,snapshot,settings={},selected=order){
  if(!a||!Array.isArray(a.perItem)||!finite(a.mps)||!finite(a.mean)||!a.methodology)throw Error('Run a valid analysis first.');
- const avail=available(a),meta=metadata(a,snapshot,settings),reports=[],scored=a.perItem.filter(i=>i.p!==null),map=snapshot.competencyMap||[],rows=snapshot.linkedAssessment?.rows||[],plan=interventionPlan(a,snapshot,settings);
+ const cm=reportMastery(a,snapshot),reportAnalysis={...a,competencyMastery:cm},avail=available(a,snapshot),meta=metadata(a,snapshot,settings),reports=[],scored=a.perItem.filter(i=>i.p!==null),map=snapshot.competencyMap||[],rows=snapshot.linkedAssessment?.rows||[],plan=interventionPlan(reportAnalysis,snapshot,settings);
  const notesSmall=a.examineeCount<10?['Small population: use statistical indicators cautiously and review content alignment.']:[];
  const full=!a.aggregateOnly,di=full&&a.groupAvailable,options=avail.distractors.available;
  const hasMapping=scored.some(i=>map[i.item-1]!=null&&rows[map[i.item-1]]);
@@ -135,7 +141,6 @@ function build(a,snapshot,settings={},selected=order){
  const performance=[section('Class statistics',{headers:['Measure','Result','Measure','Result','Measure','Result','Measure','Result'],rows:metricRows,layout:'metric-grid'})];
  if(full&&a.proficiencyCounts){const entries=Object.entries(a.proficiencyCounts);performance.push(section('Learner proficiency',{headers:['Measure',...entries.map(([k])=>k)],rows:[['Learners',...entries.map(([,v])=>v)],['Percentage',...entries.map(([,v])=>100*v/a.examineeCount)]],layout:'proficiency-distribution'}));}
  add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS'+(full?'; learner levels use individual scores.':'.')+' '+interpretation.proficiency,(full?'Criterion threshold is separate from proficiency. ':'')+proficiencyBasis+'.',...notesSmall]));
- const cm=reportMastery(a,snapshot),reportAnalysis={...a,competencyMastery:cm};
  if(avail.mastery.available){
   const all=rankMastery(cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index));
   add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Rank','Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.rank,c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,c.responsePercentage,c.responseProficiency,c.mastery,reportMasteryBand(c)])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'; unmapped: '+cm.unmapped+'; excluded zero-weight items: '+cm.excluded+'. Competencies without scored mapped items: '+(cm.rows.length-all.length)+'. Rank 1 = lowest observed weighted mastery; ties share rank.']),competencyDistributionSection(reportAnalysis,meta.legacyCompetencyComparison)],[masteryNote.replace(interpretation.mastery,reportMasteryLegend)],['Weighted mastery (seven BEA levels): '+reportMasteryLegend,'Response proficiency: '+interpretation.proficiency,'Response percentage counts correct responses equally; weighted mastery uses assigned points. '+proficiencyBasis+'.',...notesSmall]));
