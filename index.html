@@ -473,6 +473,17 @@ body[data-theme] .recent-actions .icon-btn[aria-label^="Delete"]{color:#c75448!i
 .analysis-panel .empty-recent{min-height:180px}
 @media(max-width:840px){.home-intro{align-items:flex-start}.home-folder-indicator{flex-basis:100%}.analysis-panel{overflow:visible}.analysis-panel .recent-scroll{height:290px}}
 @media print{#analysisOverlay{display:none!important}}
+/* Shared milestone colors for the builder and analysis workspace. */
+body{--step-strip:var(--ui-card);--step-current:var(--ui-soft);--step-text:var(--ui-heading);--step-marker:var(--ui-accent)}
+body[data-theme="campus"]{--step-strip:rgba(249,253,255,.79);--step-current:rgba(204,228,254,.94);--step-text:#174c84;--step-marker:#316cac}
+body[data-theme="sage"]{--step-strip:rgba(244,250,243,.82)}
+body[data-theme="dark"]{--step-strip:rgba(21,39,53,.88)}
+body[data-theme] .stepbar{background:var(--step-strip)}
+body[data-theme] .step.active{background:var(--step-current);color:var(--step-text)}
+body[data-theme] .step.active .step-no{background:var(--step-marker)}
+#themePopover{background:var(--ui-card);border-color:var(--ui-line);color:var(--ui-text)}
+#themePopover label{color:var(--ui-heading)}
+#themePopover select{background:var(--ui-field);border-color:var(--ui-line);color:var(--ui-text)}
 </style><style id="beta4-integration-styles">
 .home-intro{justify-content:flex-start}
 .home-primary>.controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
