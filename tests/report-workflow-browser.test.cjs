@@ -48,5 +48,32 @@ test('Adaptive reports, native exports and saved intervention draft',{timeout:12
  for(const [name,html] of [['reliability.pdf',testArtifacts.reliability],['headings-off.pdf',testArtifacts.off],['headings-on.pdf',testArtifacts.on]]){await printPage.setContent(html,{waitUntil:'load'});await printPage.pdf({path:path.join(root,'report-test-output',name),preferCSSPageSize:true,displayHeaderFooter:false});}await printPage.close();
  for(const [name,ext] of [['Download Word (.docx)','docx'],['Download Excel (.xlsx)','xlsx']]){const dl=page.waitForEvent('download');await dialog.getByRole('button',{name,exact:true}).click();await(await dl).saveAs(path.join(root,'report-test-output','report.'+ext));}
  await dialog.getByRole('button',{name:'Close',exact:true}).click();await returnHome(page);
- const card=page.locator('#analysisWorkspaceList [data-analysis-id]').first();await card.waitFor();await card.dblclick();await frame.locator('#tab-import').click();await frame.locator('#tab-analysis').click();await frame.locator('#openReports').click();await frame.locator('dialog.ib-report-dialog[open]').waitFor();assert.match(await preview.locator('body').innerText(),/Teacher-verified guided practice/);assert.deepEqual(errors,[]);
+ const card=page.locator('#analysisWorkspaceList [data-analysis-id]').first();await card.waitFor();await card.dblclick();await frame.locator('#tab-import').click();await frame.locator('#tab-analysis').click();await frame.locator('#openReports').click();await frame.locator('dialog.ib-report-dialog[open]').waitFor();assert.match(await preview.locator('body').innerText(),/Teacher-verified guided practice/);
+ await dialog.getByRole('button',{name:'Close',exact:true}).click();
+ await frame.locator('#tab-import').click();
+ await page.evaluate(()=>{
+  const tos={id:'report-fixture-tos',title:'Linked reporting assessment',total:3,subject:'Creative Technologies',rows:[{id:'c1',text:'Apply a procedure.'}],itemNumbers:[[[1,2,3],[],[],[],[],[]]],reportHeaderVersion:2};
+  window.ItemBloomListAssessments=()=>[tos];
+  window.ItemBloomReadAssessment=async id=>id===tos.id?tos:null;
+ });
+ await frame.locator('#refreshTOSLinks').click();
+ await frame.locator('#linkedAssessment').selectOption('report-fixture-tos');
+ await frame.getByText(/Connected to Linked reporting assessment/).waitFor();
+ await page.locator('#themeToggle').click();
+ await page.locator('#homeAnalysisSettings').click();
+ const preset=local.getByLabel('Statistical interpretation preset',{exact:true});
+ assert.equal(await preset.inputValue(),'custom');
+ await preset.selectOption('isabela-bea');
+ await local.getByLabel('Subject',{exact:true}).fill('Local subject override');
+ await local.getByRole('button',{name:'Save settings',exact:true}).click();
+ await local.getByRole('status').filter({hasText:'Settings saved.'}).waitFor();
+ await local.getByRole('button',{name:'Close',exact:true}).click();
+ await returnHome(page);
+ await card.dblclick();
+ await frame.locator('#linkedAssessment').locator('option[value="report-fixture-tos"]').waitFor({state:'attached'});
+ await page.locator('#themeToggle').click();
+ await page.locator('#homeAnalysisSettings').click();
+ assert.equal(await preset.inputValue(),'isabela-bea');
+ assert.equal(await local.getByLabel('Subject',{exact:true}).inputValue(),'Local subject override');
+ assert.deepEqual(errors,[]);
 });

@@ -908,9 +908,18 @@ async function openAnalysisSettings(){
  function getProfile(){if(profileSelect.value!=='custom')return profileAPI.normalize({preset:profileSelect.value});const cutoffs=Object.fromEntries(Object.keys(profileAPI.names).map(k=>[k,cutoffInputs[k].map(n=>{if(!n.value.trim())throw Error('Enter every custom interpretation cutoff.');return Number(n.value);})]));return profileAPI.normalize({preset:'custom',cutoffs});}
  profileSelect.onchange=()=>{currentProfile=profileSelect.value==='custom'?profileAPI.normalize({preset:'custom',cutoffs:profileAPI.supplied}):profileAPI.normalize({preset:profileSelect.value});renderProfile();};renderProfile();
  const meta=linked||state.linkedAssessment||{};
+ const identityDefaults={
+  assessment:meta.title||state.data?.filename,
+  grade:meta.grade||globalDefaults.grade,
+  subject:meta.subject||globalDefaults.subject,
+  term:meta.term||globalDefaults.term,
+  schoolYear:meta.schoolYear||meta.header?.sy||globalDefaults.schoolYear,
+  testType:meta.testType||globalDefaults.testType,
+ };
  if(!globalMode){
   body.append(el('h3',{},'Assessment identity'));
-  const identities=el('div',{class:'ib-report-fields'}),identityDefaults={assessment:meta.title||state.data.filename,grade:meta.grade||globalDefaults.grade,subject:meta.subject||globalDefaults.subject,term:meta.term||globalDefaults.term,schoolYear:meta.schoolYear||meta.header?.sy||globalDefaults.schoolYear,testType:meta.testType||globalDefaults.testType};for(const [k,n] of [['assessment','Assessment title'],['grade','Grade level'],['subject','Subject'],['term','Term'],['schoolYear','School year'],['testType','Assessment type']]){
+  const identities=el('div',{class:'ib-report-fields'});
+  for(const [k,n] of [['assessment','Assessment title'],['grade','Grade level'],['subject','Subject'],['term','Term'],['schoolYear','School year'],['testType','Assessment type']]){
    const fallback=identityDefaults[k]||'',v=input(n,priorOverrides.has(k)?reportOverrides[k]:linked?fallback:old[k]||fallback);fields[k]=v;identities.append(label(n,v));
   }body.append(identities);
   body.append(el('p',{class:'subtle'},'Section(s): '+sectionRecords().map(s=>s.name).join(' + ')+'. Edit the primary or additional section names in Results.'));
