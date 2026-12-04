@@ -208,7 +208,13 @@ function switchView(name){
  if(name==='edit'&&(!state.data?.learners?.length||isAggregate()))return;
  state.view=name;
  const names={import:['Import Exam Results','Review the extracted results before running Item Analysis.'],edit:['Edit Individual Responses','Select a learner and edit the answers in a compact, three-column layout.'],key:['Answer Key Editor','Verify accepted answers and point values.'],analysis:['Item Analysis','All statistics refer to the current imported assessment.']};
- ['import','edit','key','analysis'].forEach(id=>{$(id+'View').classList.toggle('hide',id!==name);const step=$('tab-'+id);step.classList.toggle('active',id===name);if(id===name)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current')});
+ for(const id of ['import','edit','key','analysis'])$(id+'View').classList.toggle('hide',id!==name);
+ const current=name==='edit'?'import':name;
+ for(const step of document.querySelectorAll('.tabs [data-view]')){
+  const active=step.dataset.view===current;
+  step.classList.toggle('active',active);
+  if(active)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');
+ }
  $('pageTitle').textContent=names[name][0];$('pageSubtitle').textContent=names[name][1]+(recordContext()?' · '+recordContext():'');
  if(name==='import'&&isAggregate())renderAggregateGrid();
  if(name==='edit')renderIndividualEditor();if(name==='key')renderKeys();if(name==='analysis')renderAnalysis();
@@ -251,7 +257,7 @@ function readinessMessage(valid){
  return 'Review the response data and answer key before analysis.';
 }
 function refreshReadiness(){const valid=isAggregate()?validAggregate():validKey();const has=state.data!==null;
- $('tab-key').disabled=!has;$('tab-edit').disabled=!has||isAggregate()||!state.data.learners?.length;updateAnalysisAction();
+ $('tab-key').disabled=!has;updateAnalysisAction();
  const count=state.key.filter((a,i)=>state.points[i]===0||(a.length>0&&a.every(t=>keyWithinChoices(t,i)))).length;
  if(has){const selectedSavedOnly=state.scopeIds.length>0&&!state.scopeIds.includes(workspaceId),message=selectedSavedOnly?'Ready to analyze the selected saved section(s); the current section is excluded.':readinessMessage(valid);$('keyCount').textContent=state.data.entryMode==='aggregate'?'Optional':`${count} / ${state.data.itemCount}`;$('keySummary').textContent=state.data.entryMode==='aggregate'?'The entered counts determine the number correct for each item.':`${count} of ${state.data.itemCount} items have a valid key or zero points`;$('readyText').textContent=message;$('tab-analysis').title=message;}
 }
@@ -271,7 +277,7 @@ function renderImport(){const d=state.data; if(!d){$('emptyState').classList.rem
  $('goEditResponses').classList.toggle('hide',isAggregate()||!d.learners?.length);
  $('searchLearner').closest('label').classList.toggle('hide',isAggregate());
  const correctOnly=d.entryMode==='aggregate';
- $('tab-key').textContent=correctOnly?'3 · Answer Key (optional)':'3 · Answer Key';
+ $('tab-key').lastElementChild.textContent=correctOnly?'Answer Key (optional)':'Answer Key';
  $('goEditKey').textContent=correctOnly?'✎ Optional answer key & points':'✎ Edit answer key & points';
  displayWarnings();refreshReadiness();renderAnswerKeyPreview();if(isAggregate())renderAggregateGrid();else renderResponseGrid();renderPaperPreview();renderSectionPanel();
 }
@@ -507,7 +513,7 @@ function editCompetencies(){
 function sectionRecords(){return [currentSection(),...state.attachedSections];}
 function renderSectionEditor(previous=null){
  if(!state.data)return;
- const generation=workspaceGeneration,base=currentWorkspaceSnapshot(),k=state.data.itemCount,dialog=el('dialog',{class:'ib-section-editor','aria-label':previous?'Edit section':'Add section'}),body=el('div',{class:'dialogbody'}),status=el('p',{class:'notice',role:'status'}),name=el('input',{maxlength:'120',placeholder:'Section name'}),kind=el('select'),number=el('input',{type:'number',min:'1',max:'500',step:'1'}),setup=el('div',{class:'ib-section-setup'}),editor=el('div'),summary=el('p',{class:'subtle'}),save=el('button',{type:'button',class:'primary'},'Save section'),cancel=el('button',{type:'button',class:'light'},'Cancel'),adopt=el('input',{type:'checkbox'}),adoptLabel=el('label',{class:'ib-inline-actions'}),file=el('input',{type:'file',accept:'.csv,.xlsx,.xls'}),make=el('button',{type:'button',class:'light'},'Create manual sheet'),fileLabel=el('label',{},'Or import results file');
+ const generation=workspaceGeneration,base=currentWorkspaceSnapshot(),k=state.data.itemCount,dialog=el('dialog',{class:'ib-section-editor','aria-label':previous?'Edit section':'Add section'}),body=el('div',{class:'dialogbody'}),status=el('p',{class:'notice',role:'status'}),name=el('input',{maxlength:'120',placeholder:'Section name'}),kind=el('select'),number=el('input',{type:'number',min:'1',max:'500',step:'1'}),setup=el('div',{class:'ib-section-setup'}),editor=el('div'),summary=el('p',{class:'subtle'}),save=el('button',{type:'button',class:'primary'},'Save section'),cancel=el('button',{type:'button',class:'light'},'Cancel'),adopt=el('input',{type:'checkbox'}),adoptLabel=el('label',{class:'ib-inline-actions'}),file=el('input',{type:'file',accept:'.csv,.xlsx,.xls'}),make=el('button',{type:'button',class:'light'},'Create manual sheet'),fileLabel=el('label',{class:'dropzone ib-section-drop'},'Drop one EvalBee or ZipGrade results file here, or choose a file (CSV or Excel, up to 15 MB).');
  let draft=previous?structuredClone(previous.snapshot.data):null,page=0,itemPage=0,busy=false,imported=false,baseline=previous;
  name.value=previous?.name||'';number.value='33';
  for(const [value,label] of [['aggregate','Correct responses only'],['option-counts','Total responses per option'],['full','Complete individual responses']])kind.append(el('option',{value},label));
@@ -543,12 +549,25 @@ function renderSectionEditor(previous=null){
   }
  }
  make.onclick=()=>{try{if(draft&&!confirm('Replace this unsaved section draft?'))return;draft=assessment.makeManualData(kind.value,Number(number.value),k,name.value||'Manual section',state.choiceCount);imported=false;page=itemPage=0;status.textContent='';showDraft();}catch(e){status.textContent=e.message;}};
- file.onchange=async()=>{const chosen=file.files?.[0];if(!chosen)return;file.value='';if(draft&&!confirm('Replace this unsaved section draft?'))return;setBusy(true);try{
+ file.onchange=()=>{const chosen=file.files?.[0];file.value='';void importSectionFile(chosen);};
+ for(const type of ['dragenter','dragover'])fileLabel.addEventListener(type,event=>{
+  event.preventDefault();event.dataTransfer.dropEffect=busy?'none':'copy';
+  if(!busy)fileLabel.classList.add('dragging');
+ });
+ fileLabel.addEventListener('dragleave',event=>{if(!fileLabel.contains(event.relatedTarget))fileLabel.classList.remove('dragging');});
+ fileLabel.addEventListener('drop',event=>{
+  event.preventDefault();fileLabel.classList.remove('dragging');
+  if(busy)return;
+  const files=event.dataTransfer.files;
+  if(files.length!==1){status.textContent='Drop one results file at a time.';return;}
+  void importSectionFile(files[0]);
+ });
+ async function importSectionFile(chosen){if(!chosen||busy)return;if(draft&&!confirm('Replace this unsaved section draft?'))return;setBusy(true);try{
   if(!/\.(csv|xlsx|xls)$/i.test(chosen.name)||chosen.size>parser.MAX_BYTES)throw Error('Choose a CSV or Excel results file within the 15 MB limit.');
   const data=/\.csv$/i.test(chosen.name)?parser.extract(await chosen.text(),chosen.name):await globalThis.ItemBloomExcel.normalize(chosen,parser,selectResultSheet);
   if(!data||generation!==workspaceGeneration||!dialog.open)return;
   assessment.verifyImportedKey(base,data);draft=data;imported=true;page=itemPage=0;status.textContent='Imported locally. Verify the shared answer key and maximum point values before saving.';
- }catch(e){status.textContent=e.message;}finally{setBusy(false);if(dialog.open)showDraft();}};
+ }catch(e){status.textContent=e.message;}finally{setBusy(false);if(dialog.open)showDraft();}}
  cancel.onclick=()=>{if(!busy)dialog.close();};dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  save.onclick=()=>{if(busy||!draft)return;try{
   if(generation!==workspaceGeneration)throw Error('The assessment workspace changed.');
@@ -1004,7 +1023,7 @@ $('actionFilter').addEventListener('change',renderAnalysis);
 $('passThreshold').addEventListener('change',e=>{const raw=e.target.value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n)||n<0||n>100){e.target.value=state.threshold;return;}state.threshold=n;performAnalysis();scheduleWorkspaceSave();});
 $('groupPercent').addEventListener('change',e=>{const raw=e.target.value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n)||n<1||n>50){e.target.value=String(state.groupPercent);$('groupInfo').textContent='Enter a percentage from 1 to 50. The recommended default is 27%.';return;}state.groupPercent=n;performAnalysis();scheduleWorkspaceSave();});
 $('closeItem').addEventListener('click',()=>$('itemDialog').close());$('dismissItem').addEventListener('click',()=>$('itemDialog').close());
-['import','edit','key'].forEach(v=>$('tab-'+v).addEventListener('click',()=>switchView(v)));
+['import','key'].forEach(v=>$('tab-'+v).addEventListener('click',()=>switchView(v)));
 $('manualFullStart').addEventListener('click',()=>openManual('full'));
 $('manualCountsStart').addEventListener('click',()=>openManual('option-counts'));
 $('manualCorrectStart').addEventListener('click',()=>openManual('aggregate'));

@@ -212,7 +212,7 @@ tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbo
 
 /* The step strip sits directly beneath the shared app header. */
 .tabs{display:block;position:sticky;top:0;z-index:8;background:var(--step-strip,var(--surface));backdrop-filter:blur(18px);padding:0;margin:0;border-bottom:1px solid var(--border)}
-.step-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;max-width:1210px;margin:auto;padding:7px 20px}
+.step-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-width:1210px;margin:auto;padding:7px 20px}
 .tabs .tab{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:9px 7px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:500;line-height:1.25}
 .step-no{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#eff3ef;color:#476d55}
 .tabs .tab.active,.tabs .tab:hover:not(:disabled){background:var(--step-current,var(--soft));color:var(--step-text,var(--heading))}
@@ -229,3 +229,8 @@ tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbo
 .ib-analysis-settings .ib-method-info{border-color:var(--border);background:var(--soft)}
 .ib-analysis-settings .ib-method-info a{color:var(--heading)}
 @media(max-width:680px){.step-row{padding:4px;gap:2px}.tabs .tab{flex-direction:column;gap:3px;padding:5px 2px;font-size:11px;white-space:normal}.layout{padding:10px}.view{padding:10px}}
+
+#keyView .choice.selected{background:#914631;border-color:#703522;color:#fff}
+.ib-section-setup .ib-section-drop{flex:1 1 100%;padding:14px;text-align:center}
+.ib-section-drop input{display:block;margin:8px auto 0;max-width:100%}
+.ib-section-drop.dragging{background:var(--soft);color:var(--heading);border-color:var(--step-marker,var(--accent))}
