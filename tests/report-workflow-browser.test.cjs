@@ -14,7 +14,21 @@ test('Adaptive reports, native exports and saved intervention draft',{timeout:12
  assert.equal(await frame.locator('#manualCorrectStart').evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(202, 230, 90)');
  await frame.locator('#manualCorrectStart').click();await frame.locator('#manualItems').fill('3');await frame.locator('#manualExaminees').fill('4');await frame.locator('#manualLabel').fill('Reporting acceptance');
  await frame.locator('#manualSetupForm button[type=submit]').click();await frame.locator('#analysisSections').fill('Sapphire');await frame.locator('#analysisSections').press('Tab');
+ const run=frame.locator('#tab-analysis');
+ assert.equal(await run.isEnabled(),false);
  for(let j=1;j<=3;j++)await frame.getByLabel('Number correct for question '+j,{exact:true}).fill(String(4-j));
+ const lastCount=frame.getByLabel('Number correct for question 3',{exact:true});
+ assert.equal(await run.isEnabled(),true);
+ for(const value of ['5','1.5','']){
+  await lastCount.fill(value);
+  assert.equal(await run.isEnabled(),false);
+ }
+ await lastCount.fill('0');
+ assert.equal(await run.isEnabled(),true);
+ await run.click();
+ await frame.locator('#openReports').waitFor({state:'visible'});
+ await frame.locator('#tab-import').click();
+ await lastCount.fill('1');
  await frame.locator('#editCompetencies').click();const profile=frame.locator('dialog[open]');await profile.getByRole('button',{name:'+ Add competency',exact:true}).click();await profile.getByPlaceholder('Learning competency',{exact:true}).fill('Apply a procedure.');await profile.getByPlaceholder('1-5, 12',{exact:true}).fill('1-3');await profile.getByRole('button',{name:'Save profile',exact:true}).click();
  await page.locator('#themeToggle').click();await page.locator('#homeAnalysisSettings').click();const local=frame.locator('dialog.ib-analysis-settings[open]');assert.equal(await local.getByLabel('Statistical interpretation preset',{exact:true}).inputValue(),'isabela-bea');assert.equal(await local.getByLabel('Repeat table headings on succeeding pages',{exact:true}).isChecked(),false);await local.getByLabel('Statistical interpretation preset',{exact:true}).selectOption('custom');await local.getByLabel('proficiency lower bound 1',{exact:true}).fill('60');await local.getByRole('button',{name:'Save settings',exact:true}).click();await local.getByRole('status').filter({hasText:'Settings saved.'}).waitFor();await local.getByRole('button',{name:'Close',exact:true}).click();await frame.locator('#tab-analysis').click();await frame.locator('#openReports').click();
  const dialog=frame.locator('dialog.ib-report-dialog[open]');await dialog.waitFor();assert.equal(await dialog.getByRole('slider',{name:'Report preview zoom'}).evaluate(slider=>getComputedStyle(slider).accentColor),'rgb(36, 121, 212)');assert.match(await dialog.innerText(),/Not Available/);

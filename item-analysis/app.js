@@ -236,7 +236,7 @@ function validAggregate(){
 }
 function validKey(){const d=state.data;return d&&d.invalidCells===0&&state.key.length===d.itemCount&&state.key.every((ks,j)=>state.points[j]===0||(ks.length>0&&ks.every(a=>keyWithinChoices(a,j))))&&state.points.every(x=>Number.isFinite(x)&&x>=0)&&state.points.some(x=>x>0);}
 function readinessMessage(valid){
- if(valid)return isOptionCounts()?'Option totals validated (empty = zero). Difficulty and option frequencies only.':isAggregate()?'Correct counts validated. Difficulty only.':'Ready for local item analysis.';
+ if(valid)return isOptionCounts()?'Option totals validated (empty = zero). Difficulty and option frequencies only.':isAggregate()?'Correct counts complete. Ready to run Item Analysis.':'Ready for local item analysis.';
  const d=state.data;if(!d)return 'Import or enter results to begin.';
  if(d.invalidCells>0)return `${d.invalidCells} unrecognized response(s) must be corrected before analysis.`;
  if(state.points.some(x=>!Number.isFinite(x)||x<0))return 'Enter a valid, nonnegative point value for every item.';
@@ -253,7 +253,7 @@ function readinessMessage(valid){
 function refreshReadiness(){const valid=isAggregate()?validAggregate():validKey();const has=state.data!==null;
  $('tab-key').disabled=!has;$('tab-edit').disabled=!has||isAggregate()||!state.data.learners?.length;updateAnalysisAction();
  const count=state.key.filter((a,i)=>state.points[i]===0||(a.length>0&&a.every(t=>keyWithinChoices(t,i)))).length;
- if(has){const selectedSavedOnly=state.scopeIds.length>0&&!state.scopeIds.includes(workspaceId),message=selectedSavedOnly?'Ready to analyze the selected saved section(s); the current section is excluded.':readinessMessage(valid);$('keyCount').textContent=`${count} / ${state.data.itemCount}`;$('keySummary').textContent=`${count} of ${state.data.itemCount} items have a valid key or zero points`;$('readyText').textContent=message;$('tab-analysis').title=message;}
+ if(has){const selectedSavedOnly=state.scopeIds.length>0&&!state.scopeIds.includes(workspaceId),message=selectedSavedOnly?'Ready to analyze the selected saved section(s); the current section is excluded.':readinessMessage(valid);$('keyCount').textContent=state.data.entryMode==='aggregate'?'Optional':`${count} / ${state.data.itemCount}`;$('keySummary').textContent=state.data.entryMode==='aggregate'?'The entered counts determine the number correct for each item.':`${count} of ${state.data.itemCount} items have a valid key or zero points`;$('readyText').textContent=message;$('tab-analysis').title=message;}
 }
 function displayWarnings(){const a=$('alertBox');clear(a);if(!state.data.warnings.length){a.className='notice ok';a.textContent='Response data verified. Review the entries below.';return;}
  a.className='notice';const title=el('b',{},`${state.data.warnings.length} original import notice(s)`);a.appendChild(title);
@@ -270,7 +270,9 @@ function renderImport(){const d=state.data; if(!d){$('emptyState').classList.rem
  $('aggregateHelp').textContent=isOptionCounts()?'Enter how many examinees selected each option. Leave a box blank for zero (0). Counts must be nonnegative and the sum for one item cannot exceed the examinee count. Unaccounted responses are treated as unanswered/other. These counts support difficulty and mean percentage only, not learner-group discrimination.':'Correct-count entry. Enter how many examinees answered each item correctly.';
  $('goEditResponses').classList.toggle('hide',isAggregate()||!d.learners?.length);
  $('searchLearner').closest('label').classList.toggle('hide',isAggregate());
- $('goEditKey').textContent=isAggregate()?'✎ Optional answer key & points':'✎ Edit answer key & points';
+ const correctOnly=d.entryMode==='aggregate';
+ $('tab-key').textContent=correctOnly?'3 · Answer Key (optional)':'3 · Answer Key';
+ $('goEditKey').textContent=correctOnly?'✎ Optional answer key & points':'✎ Edit answer key & points';
  displayWarnings();refreshReadiness();renderAnswerKeyPreview();if(isAggregate())renderAggregateGrid();else renderResponseGrid();renderPaperPreview();renderSectionPanel();
 }
 function renderAnswerKeyPreview(){const parent=$('answerKeyPreview');clear(parent);state.key.forEach((choices,i)=>{const item=el('span',{class:'keychip'},`Q${i+1}: ${choices.length?choices.join(' / '):'?'}`);if(state.points[i]!==1)item.appendChild(el('small',{},` · ${state.points[i]} pt`));if(state.modes[i]==='all')item.appendChild(el('small',{},' · All required')); parent.appendChild(item);});}
@@ -416,7 +418,19 @@ function renderAggregateGrid(){const wrap=$('aggregateGrid');clear(wrap);if(!isA
  }
  wrap.className='aggregate-grid';
  d.correctCounts.forEach((count,j)=>{const label=el('label',{class:'ib-count-cell'},`Q${j+1}`),input=el('input',{type:'number',min:'0',max:String(d.examineeCount),step:'1','aria-label':`Number correct for question ${j+1}`});input.value=count===null?'':count;
-  input.addEventListener('change',()=>{const value=input.value.trim(),v=value===''?null:Number(value);if(v!==null&&(!Number.isInteger(v)||v<0||v>d.examineeCount)){input.setCustomValidity(`Enter a whole number from 0 to ${d.examineeCount}.`);input.reportValidity();return;}input.setCustomValidity('');d.correctCounts[j]=v;invalidateAnalysis();refreshReadiness();updateAggregateValidation();scheduleWorkspaceSave();});label.append(input);wrap.append(label);});updateAggregateValidation();
+  input.addEventListener('input',()=>{
+   const value=input.valueAsNumber;
+   const valid=Number.isInteger(value)&&value>=0&&value<=d.examineeCount;
+   input.setCustomValidity(valid||(!input.value&&!input.validity.badInput)?'':`Enter a whole number from 0 to ${d.examineeCount}.`);
+   d.correctCounts[j]=valid?value:null;
+   invalidateAnalysis();
+   refreshReadiness();
+   updateAggregateValidation();
+   scheduleWorkspaceSave();
+  });
+  label.append(input);wrap.append(label);
+ });
+ updateAggregateValidation();
 }
 function updateAggregateValidation(){if(!isAggregate())return;const d=state.data;
  if(isOptionCounts()){
@@ -681,7 +695,7 @@ function renderKeys(){
 }
 function updateKeyStatus(){const missing=state.key.reduce((arr,k,i)=>{if(state.points[i]>0&&!k.length)arr.push(i+1);return arr;},[]);
  const outOfRange=state.key.flatMap((ks,i)=>ks.some(k=>!keyWithinChoices(k,i))?[i+1]:[]);
- $('keyStatus').textContent=isOptionCounts()?'Choose the official key and point values for each item. Use Any one; All required cannot be inferred from per-option totals.':isAggregate()?'Legacy correct-counts data: the answer key is optional.':outOfRange.length?`Key option beyond ${state.choiceCount} choices on item(s): ${outOfRange.slice(0,12).join(', ')}. Increase the number of choices or remove those keys.`:!missing.length?'All scored items have a valid key. Any one = one alternative; All required = exact full set of marks.':`Missing keys on ${missing.length} scored item(s): ${missing.slice(0,18).join(', ')}${missing.length>18?'…':''}. Complete them before analyzing.`;
+ $('keyStatus').textContent=isOptionCounts()?'Choose the official key and point values for each item. Use Any one; All required cannot be inferred from per-option totals.':isAggregate()?'The answer key is optional for correct-count entry. You can adjust item points here.':outOfRange.length?`Key option beyond ${state.choiceCount} choices on item(s): ${outOfRange.slice(0,12).join(', ')}. Increase the number of choices or remove those keys.`:!missing.length?'All scored items have a valid key. Any one = one alternative; All required = exact full set of marks.':`Missing keys on ${missing.length} scored item(s): ${missing.slice(0,18).join(', ')}${missing.length>18?'…':''}. Complete them before analyzing.`;
  $('keyStatus').className='notice '+(missing.length||outOfRange.length?'info':'ok');
 }
 // Confirmation describes the teacher's current rules; source earned evidence stays intact.
