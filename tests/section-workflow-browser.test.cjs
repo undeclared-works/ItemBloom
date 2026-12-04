@@ -19,6 +19,19 @@ test('create, edit, select, pool and reopen a managed correct-count section',{ti
  await frame.locator('#manualSetupForm button[type=submit]').click();await frame.locator('#analysisSections').fill('Sapphire');await frame.locator('#analysisSections').press('Tab');
  for(let j=1;j<=3;j++)await frame.getByLabel('Number correct for question '+j,{exact:true}).fill('2');
  await frame.locator('#addSection').click();let editor=frame.locator('dialog.ib-section-editor[open]');
+ assert.deepEqual(await frame.locator('.tabs .step-no').allTextContents(),['1','2','3']);
+ const drop=editor.locator('.ib-section-drop');
+ for(const [filename,content] of [
+  ['EvalBee.csv','Name,Q1,Q2,Q3\nLearner A,A,B,C'],
+  ['ZipGrade.csv','First Name,Last Name,Stu1,PriKey1,Points1,Mark1,Stu2,PriKey2,Points2,Mark2,Stu3,PriKey3,Points3,Mark3\nA,Learner,A,A,1,1,B,B,1,1,C,C,1,1']
+ ]){
+  await drop.evaluate((node,[filename,content])=>{
+   const transfer=new DataTransfer();
+   transfer.items.add(new File([content],filename,{type:'text/csv'}));
+   node.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}));
+  },[filename,content]);
+  await editor.locator('.subtle').filter({hasText:filename}).waitFor();
+ }
  await editor.getByPlaceholder('Section name',{exact:true}).fill('Emerald');
  await editor.locator('.ib-section-setup input[type=number]').fill('4');await editor.getByRole('button',{name:'Create manual sheet',exact:true}).click();
  for(let j=1;j<=3;j++)await editor.getByLabel('Correct count item '+j,{exact:true}).fill(String(4-j));
