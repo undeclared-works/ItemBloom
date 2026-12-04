@@ -18,6 +18,9 @@
  const api={
   list:()=>tx(['metadata'],'readonly',t=>reqResult(t.objectStore('metadata').getAll())).then(x=>x),
   async load(id){const db=await open();return await new Promise((resolve,reject)=>{const t=db.transaction(['metadata','data'],'readonly');let a,b;t.objectStore('metadata').get(id).onsuccess=e=>a=e.target.result;t.objectStore('data').get(id).onsuccess=e=>b=e.target.result;t.oncomplete=()=>resolve(a&&b?{metadata:a,snapshot:b.snapshot,baseline:globalThis.ItemBloomSaveGuard.fingerprint({metadata:a,snapshot:b.snapshot})}:null);t.onabort=()=>reject(t.error||Error('Workspace load aborted.'));t.onerror=()=>reject(t.error);});},
+  async checkpoint(id){const record=await api.load(id);if(!record)return null;const token='__ib-session-checkpoint__:'+id+':'+crypto.randomUUID();await tx(['data'],'readwrite',t=>t.objectStore('data').put({id:token,metadata:record.metadata,snapshot:record.snapshot}));return token;},
+  async restoreCheckpoint(id,token,expected){const db=await open();return await new Promise((resolve,reject)=>{let restored=false,failure=null,done=0,currentMeta,currentData,checkpoint;const t=db.transaction(['metadata','data'],'readwrite'),meta=t.objectStore('metadata'),store=t.objectStore('data');const check=()=>{if(++done!==3)return;if(!checkpoint){failure=Error('The saved starting version is unavailable.');t.abort();return;}const fingerprint=currentMeta&&currentData?globalThis.ItemBloomSaveGuard.fingerprint({metadata:currentMeta,snapshot:currentData.snapshot}):null;if(expected&&fingerprint!==expected){failure=Error('This workspace changed in another tab. Reload it before discarding this session.');t.abort();return;}restored=true;meta.put(checkpoint.metadata);store.put({id,snapshot:checkpoint.snapshot});};meta.get(id).onsuccess=e=>{currentMeta=e.target.result;check();};store.get(id).onsuccess=e=>{currentData=e.target.result;check();};store.get(token).onsuccess=e=>{checkpoint=e.target.result;check();};t.oncomplete=()=>resolve(restored);t.onerror=()=>reject(failure||t.error||Error('Unable to restore the saved Item Analysis version.'));t.onabort=()=>reject(failure||t.error||Error('Restoring the saved Item Analysis version was interrupted.'));});},
+  async clearCheckpoint(token){await tx(['data'],'readwrite',t=>t.objectStore('data').delete(token));},
   async save(metadata,snapshot,expected=null){
    metadata=structuredClone(metadata);snapshot=structuredClone(snapshot);
    const guard=globalThis.ItemBloomSaveGuard,db=await open();
@@ -28,7 +31,7 @@
       const exists=!!(a||b),current=a&&b?guard.fingerprint({metadata:a,snapshot:b.snapshot}):null;
       if((expected===null&&exists)||(expected!==null&&(!a||!b||current!==expected))){
        const id='ib-recovery-'+crypto.randomUUID(),recoveryMeta={...metadata,id,filename:(metadata.filename||'Analysis')+' (Recovery)'};
-       t.objectStore('metadata').add(recoveryMeta);t.objectStore('data').add({id,snapshot});
+       t.objectStore('metadata').add(recoveryMeta);t.objectStore('data').add({id,snapshot:{...snapshot,scopeIds:snapshot.scopeIds?.map(x=>x===metadata.id?id:x)}});
        error=guard.conflict('A newer workspace exists. Your edits were saved in a recovery copy.');error.recoveryId=id;
       }else{
        t.objectStore('metadata').put(metadata);t.objectStore('data').put({id:metadata.id,snapshot});

@@ -5,10 +5,10 @@ const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
-const previous='43c7bb379dcf03b2d8823ee8e221c7248d7a85db';
+const previous='03accecadd1fc95e23e644af33bd363cff1b4943';
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'};
 const suffix='.ibassessment.json',matrix=[[4,2,2,1,1,0],[4,2,2,1,0,1]];
-test('beta.10 to beta.11 upgrade, offline OPFS, and cross-tab save conflict',{timeout:120000},async t=>{
+test('beta.11 to beta.14 development upgrade, offline OPFS, and cross-tab save conflict',{timeout:120000},async t=>{
  let release='old';
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname.replace(/^\/ItemBloom\/?/,'')||'index.html';
@@ -23,7 +23,7 @@ test('beta.10 to beta.11 upgrade, offline OPFS, and cross-tab save conflict',{ti
  const url='http://127.0.0.1:'+server.address().port+'/ItemBloom/';
  await page.goto(url);
  await page.waitForFunction(()=>navigator.serviceWorker.controller&&document.body.classList.contains('home-mode'));
- assert.match(await page.title(),/beta\.10/);
+ assert.match(await page.title(),/beta\.11/);
  const original=await page.evaluate(async()=>{
   const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('test-assessments',{create:true});
   const fixture={...freshAssessmentState(),format:SCHEMA,assessmentId:'atest-native-grade8',grade:'GRADE 8',subject:'Creative Technologies',displayName:'Grade 8 native',total:20,dist:[40,20,20,10,5,5],rows:[{id:'c1',week:'1',text:'Explain a concept.',days:1},{id:'c2',week:'2',text:'Apply a procedure.',days:1}],header:{...defaultHeader,sy:'2026-2027'},draftMatrix:[[4,2,2,1,1,0],[4,2,2,1,0,1]],placementProvenance:{origin:'imported',edited:true,balanced:false},draftNotes:['Verified fixture.']};
@@ -39,12 +39,12 @@ test('beta.10 to beta.11 upgrade, offline OPFS, and cross-tab save conflict',{ti
  await page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update();});
  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);
  // Both versions must preserve the active assessment until the user leaves the editor.
- assert.match(await page.title(),/beta\.10/);
+ assert.match(await page.title(),/beta\.11/);
  await page.waitForTimeout(5500);
- assert.match(await page.title(),/beta\.10/);
+ assert.match(await page.title(),/beta\.11/);
  assert.equal(await page.evaluate(()=>state.grade),'GRADE 8');
  await page.locator('#homeNav').click();
- await page.waitForFunction(()=>document.title.includes('beta.11'),null,{timeout:45000});
+ await page.waitForFunction(()=>document.title.includes('beta.14-dev'),null,{timeout:45000});
  await page.waitForFunction(()=>savedLocations.has('atest-native-grade8'));
  assert.equal(await page.evaluate(()=>localStorage.getItem(PREF_STORE)&&JSON.parse(localStorage.getItem(PREF_STORE)).header.school),'Test school');
  assert.equal(await page.evaluate(()=>cachedDrafts['atest-old-recovery'].section),'Original recovery');
@@ -83,7 +83,7 @@ test('beta.10 to beta.11 upgrade, offline OPFS, and cross-tab save conflict',{ti
  await second.locator('#themeToggle').click();await second.locator('#themeSelect').selectOption('dark');
  await second.locator('#homeNav').click();
  await second.locator('#newAssessment').click();
- assert.deepEqual(await second.evaluate(()=>state.dist),[30,20,20,20,5,5]);
+ assert.deepEqual(await second.evaluate(()=>state.dist),[40,20,20,10,5,5]);
  assert.equal(await second.evaluate(()=>state.header.school),'Test school');
  assert.deepEqual(errors,[]);
 });

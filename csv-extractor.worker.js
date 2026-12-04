@@ -1,6 +1,6 @@
 /* ItemBloom CSV Extraction v1 — local Worker; never sends files or learner data over network. */
 'use strict';
-importScripts('./csv.js','./item-analysis/parser.js');
+importScripts('./csv.js','./item-analysis/statistical-profile.js','./item-analysis/parser.js');
 const BLOCK_ROWS=256;
 const LIMIT_BYTES=250*1024*1024;
 const MAX_ITEMS=10000;
