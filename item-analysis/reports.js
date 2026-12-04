@@ -64,14 +64,14 @@ function competencyDistributionSection(a,legacy){
 function reportFields(m,id){return [['Grade',m.grade],['Subject',m.subject],['Section(s)',m.section||'Current section'],['Term',m.term],['Assessment type',m.testType],['School year',m.schoolYear],['Examinees',m.examinees],['Scored items',m.scoredItems+' of '+m.items],['Maximum score',m.totalPoints],['Interpretation preset',m.interpretationPreset]].filter(([,v])=>v!==''&&v!=null);}
 const signatoryDefs=[['prepared','teacher','Prepared by:'],['checked','checkedBy','Checked by:'],['recommended','recommendedBy','Recommending approval:'],['approved','approvedBy','Approved by:']];
 function headerValues(snapshot,settings={}){
- const linked=snapshot.linkedAssessment&&!snapshot.linkedAssessment.manual?snapshot.linkedAssessment:null,h=linked?.header||{},values={};
- for(const k of ['region','division','school','district','town'])values[k]=clean(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(h,k)?h[k]:h[k]||settings[k]||'');
+ const linked=snapshot.linkedAssessment&&!snapshot.linkedAssessment.manual?snapshot.linkedAssessment:null,h=linked?.header||{},values={},overrides=new Set(Array.isArray(settings.localOverrides)?settings.localOverrides:[]),useLocal=k=>Object.prototype.hasOwnProperty.call(settings,k)&&(!linked||overrides.has(k));
+ for(const k of ['region','division','school','district','town'])values[k]=useLocal(k)?clean(settings[k]):clean(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(h,k)?h[k]:h[k]||settings[k]||'');
  for(const [prefix,name,label] of signatoryDefs){
   // If a TOS has a signatory, inherit the entire block (including its exact label and position).
   const inherited=clean(h[prefix+'Name']),hasBlock=!!inherited||linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(h,prefix+'Name');
-  values[name]=hasBlock?inherited:clean(settings[name]);
-  values[prefix+'Role']=hasBlock?clean(h[prefix+'Role']):clean(settings[prefix+'Role']);
-  values[prefix+'Label']=hasBlock?clean(h[prefix+'Label'])||label:clean(settings[prefix+'Label'])||label;
+  values[name]=useLocal(name)?clean(settings[name]):hasBlock?inherited:clean(settings[name]);
+  values[prefix+'Role']=useLocal(prefix+'Role')?clean(settings[prefix+'Role']):hasBlock?clean(h[prefix+'Role']):clean(settings[prefix+'Role']);
+  values[prefix+'Label']=useLocal(prefix+'Label')?clean(settings[prefix+'Label']):hasBlock?clean(h[prefix+'Label'])||label:clean(settings[prefix+'Label'])||label;
  }
  return values;
 }
@@ -79,9 +79,9 @@ function signatures(meta){return signatoryDefs.map(([prefix,name,label])=>[meta[
 function metadata(a,snapshot,settings={}){
  const l=snapshot.linkedAssessment||{},h=l.header||{},scope=a.scope?.sections||[],connected=!!l.id&&!l.manual;
  const section=scope.map(s=>s.name==='Current section'&&scope.length===1&&l.section?l.section:s.name).join(' + ')||clean(snapshot.sectionsText)||clean(l.section);
- const pick=(key,fallback)=>clean(connected&&fallback?fallback:settings[key]||fallback);
+ const overrides=new Set(Array.isArray(settings.localOverrides)?settings.localOverrides:[]),pick=(key,fallback)=>clean(connected?(overrides.has(key)?settings[key]:fallback||settings[key]):settings[key]||fallback);
  const test=({termexam:'Term examination',summative1:'Summative test 1',summative2:'Summative test 2',other:l.otherTestType}[l.testType]||l.testType);
- const meta={assessment:pick('assessment',l.title||snapshot.data.filename),grade:pick('grade',l.grade),subject:pick('subject',l.subject),term:pick('term',l.term),schoolYear:pick('schoolYear',l.schoolYear||h.sy),testType:pick('testType',test),...headerValues(snapshot,settings),logoData:validLogo(settings.resolvedLogo)?settings.resolvedLogo:validLogo(l.logoData)?l.logoData:validLogo(settings.logoData)?settings.logoData:'',section,examinees:a.examineeCount,items:a.perItem.length,scoredItems:a.perItem.filter(i=>i.p!==null).length,totalPoints:round(a.total),source:scope.length?scope.map(s=>(s.name==='Current section'&&scope.length===1&&l.section?l.section:s.name)+': '+(labels[s.input]||s.input)).join('; '):(a.aggregateOnly?(a.optionCountsAvailable?labels.options:labels.correct):labels.full),methodologyVersion:a.methodology.version,interpretationPreset:a.methodology.interpretation.preset,generatedDate:clean(settings.generatedDate)||new Date().toLocaleDateString('en-CA'),includeNotes:settings.includeNotes===true,repeatTableHeadings:settings.repeatTableHeadings===true,legacyCompetencyComparison:settings.legacyCompetencyComparison===true,orientation:settings.orientation==='portrait'?'portrait':'landscape'};
+ const localLogo=!connected||overrides.has('logoData'),meta={assessment:pick('assessment',l.title||snapshot.data.filename),grade:pick('grade',l.grade),subject:pick('subject',l.subject),term:pick('term',l.term),schoolYear:pick('schoolYear',l.schoolYear||h.sy),testType:pick('testType',test),...headerValues(snapshot,settings),logoData:validLogo(settings.resolvedLogo)?settings.resolvedLogo:localLogo&&validLogo(settings.logoData)?settings.logoData:validLogo(l.logoData)?l.logoData:'',section,examinees:a.examineeCount,items:a.perItem.length,scoredItems:a.perItem.filter(i=>i.p!==null).length,totalPoints:round(a.total),source:scope.length?scope.map(s=>(s.name==='Current section'&&scope.length===1&&l.section?l.section:s.name)+': '+(labels[s.input]||s.input)).join('; '):(a.aggregateOnly?(a.optionCountsAvailable?labels.options:labels.correct):labels.full),methodologyVersion:a.methodology.version,interpretationPreset:a.methodology.interpretation.preset,generatedDate:clean(settings.generatedDate)||new Date().toLocaleDateString('en-CA'),includeNotes:settings.includeNotes===true,repeatTableHeadings:settings.repeatTableHeadings===true,legacyCompetencyComparison:settings.legacyCompetencyComparison===true,orientation:settings.orientation==='portrait'?'portrait':'landscape'};
  if(Number.isSafeInteger(settings.enrolled)&&settings.enrolled>=a.examineeCount)meta.enrolled=settings.enrolled;
  return meta;
 }

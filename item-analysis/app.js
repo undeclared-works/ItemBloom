@@ -32,8 +32,9 @@ function dataURL(blob){return new Promise((resolve,reject)=>{const reader=new Fi
 function defaultLogo(){return shared.defaultLogo;}
 async function resolveReportLogo(snapshot,settings){
  const l=snapshot.linkedAssessment,linked=l&&!l.manual;
- if(linked&&l.reportHeaderVersion===2)return l.logoData?imagePNG(l.logoData):defaultLogo();
- const raw=linked&&l.logoData?l.logoData:settings.logoData;
+ const localLogo=Array.isArray(settings.localOverrides)&&settings.localOverrides.includes('logoData');
+ if(linked&&l.reportHeaderVersion===2&&!localLogo)return l.logoData?imagePNG(l.logoData):defaultLogo();
+ const raw=localLogo?settings.logoData:linked&&l.logoData?l.logoData:settings.logoData;
  return raw?imagePNG(raw):defaultLogo();
 }
 async function restoreLegacyHeader(){
@@ -880,14 +881,14 @@ async function openReportDialog(){
 }
 async function openAnalysisSettings(){
  const globalMode=!state.data,generation=workspaceGeneration,globalDefaults=await initialReportDefaults();if(generation!==workspaceGeneration)return;
- const old=globalMode?globalDefaults:{...globalDefaults,...state.reportSettings},linked=!globalMode&&state.linkedAssessment&&!state.linkedAssessment.manual?state.linkedAssessment:null;
+ const old=globalMode?globalDefaults:{...globalDefaults,...state.reportSettings},linked=!globalMode&&state.linkedAssessment&&!state.linkedAssessment.manual?state.linkedAssessment:null,reportOverrides=globalMode?{}:(state.reportSettings||{}),priorOverrides=new Set(Array.isArray(reportOverrides.localOverrides)?reportOverrides.localOverrides:[]);
  const dialog=el('dialog',{class:'ib-report-dialog ib-analysis-settings','aria-label':'Item Analysis settings'}),body=el('div',{class:'dialogbody'}),status=el('p',{class:'notice',role:'status'}),grid=el('div',{class:'ib-report-fields'}),fields={},signs=el('div',{class:'ib-report-fields'}),out=el('div',{class:'ib-report-fields'}),save=el('button',{type:'button',class:'primary'},globalMode?'Save defaults':'Save settings'),close=el('button',{type:'button',class:'light'},'Close');
  const label=(name,node)=>{const l=el('label',{},name);l.append(node);return l;};
  const input=(name,value,type='text',extra={})=>{const node=el('input',{type,'aria-label':name,maxlength:'180',...extra});node.value=value??'';return node;};
- const inherited=reports.headerValues({linkedAssessment:linked},old);
+ const linkedDefaults=reports.headerValues({linkedAssessment:linked},linked?globalDefaults:old),inherited={...linkedDefaults};if(linked)for(const key of priorOverrides)if(Object.prototype.hasOwnProperty.call(reportOverrides,key))inherited[key]=reportOverrides[key];
  const defaults=localAnalysisDefaults();
  const threshold=globalMode?numericDefault(defaults.threshold,0,100,70):state.threshold,groupPercent=globalMode?numericDefault(defaults.groupPercent,1,50,27):state.groupPercent;
- body.append(el('h2',{},globalMode?'ItemBloom — Assessment and report settings':'Item Analysis — Assessment settings'),el('p',{class:'subtle'},globalMode?'New records always start from these defaults, not the last encoded information. Only the TOS item placement sequence is remembered when changed in the editor. Existing saved records and recovery drafts remain unchanged.':'Changes apply to this assessment. Connected TOS identity and available header details are inherited. The original TOS is unchanged.'));
+ body.append(el('h2',{},globalMode?'ItemBloom — Assessment and report settings':'Item Analysis — Assessment settings'),el('p',{class:'subtle'},globalMode?'New records always start from these defaults, not the last encoded information. Only the TOS item placement sequence is remembered when changed in the editor. Existing saved records and recovery drafts remain unchanged.':'Changes apply to this assessment’s reports only. Values from a connected TOS are copied in as starting values; edits here do not change the source TOS.'));
  let bloomInputs=[],numbering=null;
  if(globalMode){const placement=el('div',{class:'ib-report-fields'}),labels=['Remembering','Understanding','Applying','Analyzing','Evaluating','Creating'];body.append(el('h3',{},'Table of Specifications defaults'),el('p',{class:'subtle'},'Default Bloom allocation for new assessments. Changing the allocation inside an assessment does not change these defaults. The item placement sequence is remembered when changed in the TOS editor.'));
  bloomInputs=labels.map((n,i)=>{const v=input('Default '+n+' (%)',defaults.bloomDistribution?.[i]??[40,20,20,10,5,5][i],'number',{min:'0',max:'100',step:'any'});placement.append(label(n+' (%)',v));return v;});numbering=el('select',{'aria-label':'Item placement sequence'});for(const [v,t] of [['vertical','Downward by Bloom level'],['horizontal','Horizontal by competency']])numbering.append(el('option',{value:v},t));numbering.value=defaults.numbering||'vertical';placement.append(label('Item placement sequence',numbering));const restore=el('button',{type:'button',class:'light'},'Restore Bloom defaults');restore.onclick=()=>bloomInputs.forEach((v,i)=>v.value=[40,20,20,10,5,5][i]);body.append(placement,restore);}
@@ -908,25 +909,24 @@ async function openAnalysisSettings(){
  const meta=linked||state.linkedAssessment||{};
  if(!globalMode){
   body.append(el('h3',{},'Assessment identity'));
-  const identities=el('div',{class:'ib-report-fields'});for(const [k,n] of [['assessment','Assessment title'],['grade','Grade level'],['subject','Subject'],['term','Term'],['schoolYear','School year'],['testType','Assessment type']]){
-   const fallback=k==='assessment'?meta.title||state.data.filename:meta[k]||'',v=input(n,linked&&fallback?fallback:old[k]||fallback);if(linked&&fallback)v.readOnly=true;fields[k]=v;identities.append(label(n,v));
+  const identities=el('div',{class:'ib-report-fields'}),identityDefaults={assessment:meta.title||state.data.filename,grade:meta.grade||globalDefaults.grade,subject:meta.subject||globalDefaults.subject,term:meta.term||globalDefaults.term,schoolYear:meta.schoolYear||meta.header?.sy||globalDefaults.schoolYear,testType:meta.testType||globalDefaults.testType};for(const [k,n] of [['assessment','Assessment title'],['grade','Grade level'],['subject','Subject'],['term','Term'],['schoolYear','School year'],['testType','Assessment type']]){
+   const fallback=identityDefaults[k]||'',v=input(n,priorOverrides.has(k)?reportOverrides[k]:linked?fallback:old[k]||fallback);fields[k]=v;identities.append(label(n,v));
   }body.append(identities);
   body.append(el('p',{class:'subtle'},'Section(s): '+sectionRecords().map(s=>s.name).join(' + ')+'. Edit the primary or additional section names in Results.'));
  }
  for(const [k,n] of [['region','Region'],['division','Schools division'],['district','District'],['school','School'],['town','Municipality / location']]){
-  const v=input(n,inherited[k]);if(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(linked.header||{},k)||linked?.header?.[k])v.readOnly=true;fields[k]=v;grid.append(label(n,v));
+  const v=input(n,inherited[k]);fields[k]=v;grid.append(label(n,v));
  }
  if(globalMode){const v=input('School year',old.schoolYear);fields.schoolYear=v;grid.append(label('School year',v));}
  body.append(el('h3',{},'School header and logo'),grid);
- let logoData=old.logoData||'',logoBusy=false;
+ let logoData=linked?(priorOverrides.has('logoData')?old.logoData||'':''):old.logoData||'',logoBusy=false;
  const logo=el('img',{class:'ib-settings-logo',alt:'Current report logo'}),file=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp'}),reset=el('button',{type:'button',class:'light'},'Restore DepEd logo'),logoStatus=el('p',{class:'subtle'});
- function showLogo(){logo.src=linked?.reportHeaderVersion===2?(linked.logoData||defaultLogo()):(linked?.logoData||logoData||defaultLogo());logoStatus.textContent=linked?.reportHeaderVersion===2?'Logo inherited from the connected TOS.':logoData?'Custom logo (local).':'Default DepEd seal.';}
- file.disabled=reset.disabled=linked?.reportHeaderVersion===2;
+ function showLogo(){logo.src=logoData||linked?.logoData||defaultLogo();logoStatus.textContent=logoData?'Custom logo (local report setting).':linked?.logoData?'Logo copied from the connected TOS.':'Default DepEd seal.';}
  file.onchange=async()=>{const selected=file.files?.[0];if(!selected)return;logoBusy=true;save.disabled=true;try{if(selected.size>500*1024)throw Error('Select an image under 500 KB.');const candidate=await imagePNG(await dataURL(selected));if(candidate.length>700000)throw Error('Processed logo exceeds the portable size limit; choose a smaller image.');logoData=candidate;showLogo();status.textContent='';}catch(e){status.textContent=e.message;}finally{logoBusy=false;save.disabled=false;file.value='';}};
- reset.onclick=()=>{logoData='';showLogo();};showLogo();body.append(logo,label('Replace logo',file),reset,logoStatus);
+ reset.onclick=()=>{logoData=linked?defaultLogo():'';showLogo();};showLogo();body.append(logo,label('Replace logo',file),reset,logoStatus);
  body.append(el('h3',{},'Signatories'));
  for(const [prefix,name,title] of [['prepared','teacher','Prepared by'],['checked','checkedBy','Checked by'],['recommended','recommendedBy','Recommending approval'],['approved','approvedBy','Approved by']]){
-  const card=el('div',{class:'ib-settings-signature'});card.append(el('strong',{},title));for(const [k,n] of [[prefix+'Label','Label'],[name,'Name'],[prefix+'Role','Position']]){const v=input(title+' — '+n,inherited[k]);if(linked?.reportHeaderVersion===2&&Object.prototype.hasOwnProperty.call(linked.header||{},prefix+'Name')||linked?.header?.[prefix+'Name'])v.readOnly=true;fields[k]=v;card.append(label(n,v));}signs.append(card);
+  const card=el('div',{class:'ib-settings-signature'});card.append(el('strong',{},title));for(const [k,n] of [[prefix+'Label','Label'],[name,'Name'],[prefix+'Role','Position']]){const v=input(title+' — '+n,inherited[k]);fields[k]=v;card.append(label(n,v));}signs.append(card);
  }
  body.append(signs,el('h3',{},'Report output'));
  const orientation=el('select',{'aria-label':'Paper orientation'});for(const [v,t] of [['portrait','A4 portrait'],['landscape','A4 landscape']])orientation.append(el('option',{value:v},t));orientation.value=old.orientation||'landscape';const notes=el('input',{type:'checkbox','aria-label':'Include formulas and interpretation notes'});notes.checked=old.includeNotes===true;const repeat=el('input',{type:'checkbox','aria-label':'Repeat table headings on succeeding pages'});repeat.checked=old.repeatTableHeadings===true;const legacyCompare=el('input',{type:'checkbox','aria-label':'Compare legacy GADGET competency mastery'});legacyCompare.checked=old.legacyCompetencyComparison===true;
@@ -935,6 +935,7 @@ async function openAnalysisSettings(){
   if(generation!==workspaceGeneration)throw Error('The assessment changed. Reopen Settings.');if(globalMode&&fields.schoolYear?.value.trim()&&!/^\d{4}-\d{4}$/.test(fields.schoolYear.value.trim()))throw Error('Use YYYY-YYYY for the school year.');
   const numeric=(node,lo,hi)=>{const n=Number(node.value);if(!node.value.trim()||!Number.isFinite(n)||n<lo||n>hi)throw Error('Enter '+node.getAttribute('aria-label')+' from '+lo+' to '+hi+'.');return n;};
   const statisticalProfile=getProfile(),adjusted=override.value.trim()===''?null:Number(override.value);if(adjusted!==null&&(!Number.isSafeInteger(adjusted)||adjusted<1||adjusted>10000))throw Error('Adjusted group size must be a whole number from 1 to 10000.');if(!globalMode&&adjusted!==null){const selected=selectedSections(),n=selected.reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0);if(selected.every(s=>assessment.mode(s.snapshot.data)==='full')&&adjusted>Math.floor(n/2))throw Error('Adjusted group size cannot exceed '+Math.floor(n/2)+' for the selected population.');}const next={...old,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])),orientation:orientation.value,includeNotes:notes.checked,repeatTableHeadings:repeat.checked,legacyCompetencyComparison:legacyCompare.checked,logoData,interventionThreshold:numericDefault(old.interventionThreshold,0,100,75)};
+  if(linked){const baseline={...identityDefaults,...linkedDefaults};const local=new Set(priorOverrides);for(const [k,v] of Object.entries(fields)){if(v.value.trim()===String(baseline[k]??'').trim())local.delete(k);else local.add(k);}if(logoData===String(linked.logoData||''))local.delete('logoData');else local.add('logoData');next.localOverrides=[...local];}else delete next.localOverrides;
   if(globalMode){delete next.plan;delete next.selected;delete next.enrolled;save.disabled=true;const bloomDistribution=bloomInputs.map(node=>numeric(node,0,100));if(!shared.validDistribution(bloomDistribution))throw Error('Bloom percentages must total 100%.');const values={...next,threshold,groupPercent,bloomDistribution,numbering:numbering.value,statisticalProfile};if(window.parent!==window)await requestTOS('saveDefaults',values);else{const prefs=shared.readStorage(localStorage,shared.KEY),legacy=shared.readStorage(localStorage,shared.LEGACY),encoded=JSON.stringify(shared.merge(prefs,legacy,{},values));localStorage.setItem(shared.KEY,encoded);if(localStorage.getItem(shared.KEY)!==encoded)throw Error('Unable to verify saved defaults.');}save.disabled=false;status.textContent='Default settings saved locally for TOS and Item Analysis.';}
   else{const changed=adjusted!==state.groupSizeOverride||JSON.stringify(statisticalProfile)!==JSON.stringify(state.statisticalProfile);state.reportSettings=next;state.statisticalProfile=statisticalProfile;state.groupSizeOverride=adjusted;if(changed){invalidateAnalysis();switchView('import');}scheduleWorkspaceSave();save.disabled=true;const ok=await flushWorkspace();status.textContent=ok?'Settings saved.'+(changed?' Run Item Analysis again to apply the updated interpretation preset.':''):'Save failed. Retry before closing.';save.disabled=false;}
  }catch(e){status.textContent=e.message;save.disabled=false;}};
