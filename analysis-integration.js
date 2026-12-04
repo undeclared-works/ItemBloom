@@ -8,8 +8,9 @@
  const legacyPill=document.getElementById('analysisCount');
  const workspacePill=document.createElement('span');workspacePill.className='pill';workspacePill.id='analysisWorkspaceCount';workspacePill.hidden=true;
  if(legacyPill){legacyPill.before(workspacePill);const checkLegacy=()=>{legacyPill.hidden=/^0\s+(?:local\s+)?records/i.test(legacyPill.textContent.trim());};new MutationObserver(checkLegacy).observe(legacyPill,{childList:true,characterData:true,subtree:true});checkLegacy();}
- let overlay=null,frame=null,closeButton=null,closing=false,frameReady=false,previousFocus=null;
- window.ItemBloomAnalysisUpdateState=()=>({open:!!overlay,loading:!!overlay&&!frameReady,closing,busy:!!overlay||!!document.getElementById('restoreAnalysisBackup')?.disabled});
+ let workspace=null,frame=null,closing=false,frameReady=false,previousFocus=null,sessionState={changed:false,newDraft:false,canDiscard:true,title:'Item Analysis'},leavePrompt=null;
+ const leaveQueries=new Map();
+ window.ItemBloomAnalysisUpdateState=()=>({open:!!workspace,loading:!!workspace&&!frameReady,closing,busy:!!workspace||!!document.getElementById('restoreAnalysisBackup')?.disabled});
  const STORE='itembloom-item-analysis-workspaces-v1';
  function db(name=STORE){return new Promise((resolve,reject)=>{
   const req=indexedDB.open(name,1);
@@ -82,43 +83,62 @@
    }
   }catch(ex){list.replaceChildren();const error=document.createElement('div');error.className='recent-meta';error.textContent='Item Analysis workspace storage unavailable: '+ex.message;list.append(error);}
  }
- function makeOverlay(){
-  frameReady=false;overlay=document.createElement('section');overlay.className='ib-analysis-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Item Analysis workspace');
-  const bar=document.createElement('div');bar.className='ib-analysis-toolbar';
-  const title=document.createElement('span');title.textContent='ItemBloom · Item Analysis';
-  closeButton=btn('✕ Close',()=>requestClose());closeButton.setAttribute('aria-label','Close Item Analysis workspace');
-  bar.append(title,closeButton);frame=document.createElement('iframe');frame.title='ItemBloom Item Analysis';frame.setAttribute('allow','');
-  overlay.append(bar,frame);document.body.append(overlay);
+ function mountWorkspace(){
+  frameReady=false;workspace=document.createElement('section');workspace.id='analysisWorkspace';workspace.setAttribute('aria-label','Item Analysis');
+  frame=document.createElement('iframe');frame.title='Item Analysis';frame.setAttribute('allow','');workspace.append(frame);document.querySelector('main.workarea').append(workspace);document.body.classList.add('analysis-mode');
  }
  function openWorkspace(id){open('record='+encodeURIComponent(id));}
  function open(mode='import=1'){
-  if(overlay)return;
-  previousFocus=document.activeElement;
-  makeOverlay();
+  if(workspace)return;
+  previousFocus=document.activeElement;mountWorkspace();
   const qs=mode.startsWith('record=')||mode==='settings=1'?'?'+mode:'?create=1';
   frame.src='./item-analysis/index.html'+qs;
-  document.body.style.overflow='hidden';closeButton.focus();
  }
- function finishClose(){if(!overlay)return;overlay.remove();overlay=null;frame=null;frameReady=false;closing=false;document.body.style.overflow='';if(previousFocus?.isConnected)previousFocus.focus();void refreshWorkspaces();}
- function requestClose(){
-  if(!overlay||closing)return;
-  closing=true;closeButton.disabled=true;closeButton.textContent='Closing…';
-  if(!frame?.contentWindow||!frameReady){finishClose();return;}
-  const targetWindow=frame.contentWindow;
-  let settled=false;
-  const onAck=event=>{
-   if(event.source!==targetWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin)||event.data?.type!=='IB_WORKSPACE_CLOSE_READY')return;
-   settled=true;window.removeEventListener('message',onAck);clearTimeout(timeout);
-   if(event.data.ok){finishClose();return;}
-   closeButton.disabled=false;closeButton.textContent='✕ Close';closing=false;
-   if(confirm('Local changes could not be saved. Close without saving them? Cancel to keep this workspace open.'))finishClose();
-  };
-  window.addEventListener('message',onAck);
-  targetWindow.postMessage({type:'IB_WORKSPACE_CLOSE_REQUEST'},(location.origin==='null'||location.protocol==='file:')?'*':location.origin);
-  const timeout=setTimeout(()=>{if(settled)return;window.removeEventListener('message',onAck);if(!overlay)return;
-   closeButton.disabled=false;closeButton.textContent='✕ Close';closing=false;
-   if(confirm('Item Analysis is not responding to the close request. Close anyway? Any unsaved changes may be lost.'))finishClose();
-  },8000);
+ function finishClose(){if(!workspace)return;workspace.remove();workspace=null;frame=null;frameReady=false;closing=false;sessionState={changed:false,newDraft:false,canDiscard:true,title:'Item Analysis'};document.body.classList.remove('analysis-mode');const home=document.getElementById('homeNav');home.disabled=false;home.textContent='⌂ Home';if(previousFocus?.isConnected)previousFocus.focus();void refreshWorkspaces();}
+ function resetHomeControl(){const home=document.getElementById('homeNav');home.disabled=false;home.textContent='⌂ Home';closing=false;}
+ function validFrameMessage(event,target){return event.source===target&&((location.origin==='null'||location.protocol==='file:')?event.origin==='null'||event.origin===location.origin:event.origin===location.origin);}
+ function querySessionState(){
+  if(!frame?.contentWindow||!frameReady)return Promise.resolve({loading:true});
+  const requestId='leave-'+crypto.randomUUID(),target=frame.contentWindow;
+  return new Promise(resolve=>{const timer=setTimeout(()=>{leaveQueries.delete(requestId);resolve({loading:true});},4000);leaveQueries.set(requestId,value=>{clearTimeout(timer);leaveQueries.delete(requestId);resolve(value);});target.postMessage({type:'IB_WORKSPACE_LEAVE_QUERY',requestId},(location.origin==='null'||location.protocol==='file:')?'*':location.origin);});
+ }
+ function askLeave(state){
+  if(!leavePrompt){
+   const overlay=document.createElement('div');overlay.className='help-overlay hidden';overlay.setAttribute('role','presentation');
+   const panel=document.createElement('section');panel.className='help-dialog leave-dialog';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','analysisLeaveTitle');panel.setAttribute('aria-describedby','analysisLeaveMessage');panel.tabIndex=-1;
+   const title=document.createElement('h2');title.id='analysisLeaveTitle';title.textContent='Leave Item Analysis?';
+   const message=document.createElement('p');message.id='analysisLeaveMessage';
+   const detail=document.createElement('p');detail.className='subtle';
+   const actions=document.createElement('div');actions.className='leave-actions';
+   const save=btn('Save draft and leave',()=>finish('save'),'btn');
+   const discard=btn('Discard draft',()=>finish('discard'),'btn secondary');
+   const cancel=btn('Cancel',()=>finish('cancel'),'btn ghost');
+   actions.append(save,discard,cancel);panel.append(title,message,detail,actions);overlay.append(panel);document.body.append(overlay);
+   let resolver=null;const finish=value=>{overlay.classList.add('hidden');const done=resolver;resolver=null;if(done)done(value);};
+   overlay.addEventListener('click',event=>{if(event.target===overlay)finish('cancel');});
+   document.addEventListener('keydown',event=>{if(overlay.classList.contains('hidden'))return;if(event.key==='Escape'){event.preventDefault();finish('cancel');}else if(event.key==='Tab'){const list=[save,discard,cancel],first=list[0],last=list[list.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+   leavePrompt={overlay,panel,message,detail,save,discard,cancel,setResolver(fn){resolver=fn;}};
+  }
+  const p=leavePrompt;p.message.textContent=state.newDraft?'Save this new Item Analysis draft before returning Home?':'Save your changes to this Item Analysis before returning Home?';
+  p.detail.textContent=state.newDraft?'Your draft is saved locally while you work. Discard removes this new draft.':state.canDiscard===false?'Changes are saved locally, but a safe starting checkpoint is unavailable. Save or cancel to keep the existing workspace safe.':`Your edits are saved locally while you work. Discard restores the version from when you opened “${state.title||'Item Analysis'}”.`;
+  p.discard.textContent=state.newDraft?'Discard draft':'Discard changes';p.discard.disabled=state.canDiscard===false;p.discard.title=p.discard.disabled?'A safe discard checkpoint is unavailable.':'';p.overlay.classList.remove('hidden');p.cancel.focus();
+  return new Promise(resolve=>p.setResolver(resolve));
+ }
+ async function requestClose(action='save'){
+  if(!workspace||closing)return;
+  closing=true;const home=document.getElementById('homeNav');home.disabled=true;home.textContent=action==='discard'?'Discarding…':'Saving…';
+  const target=frame?.contentWindow;if(!target||!frameReady){resetHomeControl();alert('Item Analysis is still loading. Please wait a moment, then choose Home again.');return;}
+  const ack=action==='discard'?'IB_WORKSPACE_DISCARD_READY':'IB_WORKSPACE_CLOSE_READY',type=action==='discard'?'IB_WORKSPACE_DISCARD_REQUEST':'IB_WORKSPACE_CLOSE_REQUEST';
+  let settled=false;const onAck=event=>{if(!validFrameMessage(event,target)||event.data?.type!==ack)return;settled=true;window.removeEventListener('message',onAck);clearTimeout(timeout);if(event.data.ok){finishClose();return;}resetHomeControl();alert(event.data.error||'The Item Analysis could not be safely '+(action==='discard'?'discarded.':'saved. Your workspace remains open.'));};
+  window.addEventListener('message',onAck);target.postMessage({type},(location.origin==='null'||location.protocol==='file:')?'*':location.origin);
+  const timeout=setTimeout(()=>{if(settled)return;window.removeEventListener('message',onAck);if(!workspace)return;resetHomeControl();alert('Item Analysis did not respond. Your workspace remains open; nothing was discarded.');},8000);
+ }
+ async function handleHomeRequest(){
+  const current=await querySessionState();if(!workspace)return;
+  if(current.loading){alert('Item Analysis is still loading. Please wait a moment, then choose Home again.');return;}
+  sessionState=current;
+  const choice=current.changed?await askLeave(current):'save';if(choice==='cancel'||!workspace)return;
+  await requestClose(choice==='discard'?'discard':'save');
  }
  const backupStore=kind=>kind==='workspace'?STORE:'itembloom-item-analysis-v1';
  function readRestoreTarget(kind,id){return transaction(['metadata','data'],'readonly',tx=>Promise.all([
@@ -147,7 +167,7 @@
  const restoreButton=btn('Import/Restore Backup',()=>restoreInput.click());restoreButton.id='restoreAnalysisBackup';upload.before(restoreButton);document.body.append(restoreInput);
  restoreInput.addEventListener('change',async()=>{
   const file=restoreInput.files?.[0];restoreInput.value='';if(!file)return;
-  if(overlay){notify('Close the current workspace before restoring a backup.');return;}
+  if(workspace){notify('Return Home before restoring a backup.');return;}
   restoreButton.disabled=true;
   try{
    const api=globalThis.ItemBloomBackup;if(file.size>api.MAX_BYTES)throw Error('Backup exceeds the 64 MB restore limit.');
@@ -168,10 +188,14 @@
  });
  // Capture to replace only the old extraction window action; existing saved extraction views are preserved.
  upload.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();open();},true);
- document.getElementById('homeAnalysisSettings')?.addEventListener('click',()=>open('settings=1'));
+ document.getElementById('homeAnalysisSettings')?.addEventListener('click',()=>{if(workspace)frame?.contentWindow?.postMessage({type:'IB_OPEN_ANALYSIS_SETTINGS'},(location.origin==='null'||location.protocol==='file:')?'*':location.origin);else open('settings=1');});
+ document.getElementById('homeNav')?.addEventListener('click',event=>{if(!workspace)return;event.preventDefault();event.stopImmediatePropagation();void handleHomeRequest();},true);
  window.addEventListener('message',event=>{
-  if(!overlay||event.source!==frame?.contentWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin))return;
+  if(!workspace||event.source!==frame?.contentWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin))return;
   if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;return;}
+  if(event.data?.type==='IB_WORKSPACE_SESSION_STATE'){sessionState={...sessionState,...event.data};return;}
+  if(event.data?.type==='IB_WORKSPACE_LEAVE_STATE'){const resolve=leaveQueries.get(event.data.requestId);if(resolve){sessionState={...sessionState,...event.data};resolve(event.data);}return;}
+  if(event.data?.type==='IB_WORKSPACE_SAVED'){void refreshWorkspaces();return;}
   if(event.data?.type==='IB_TOS_BRIDGE_REQUEST'){
    const {operation,id,requestId}=event.data;
    if(typeof requestId!=='string'||requestId.length>100||!['list','read','defaults','saveDefaults'].includes(operation))return;
@@ -180,7 +204,7 @@
     try{
      if(operation==='list')result=window.ItemBloomListAssessments();
       else if(operation==='defaults')result=window.ItemBloomReportDefaults();
-      else if(operation==='saveDefaults'){if(!frame.src.includes('settings=1'))throw Error('Open shared Settings from the main menu.');result=window.ItemBloomSaveReportDefaults(id);}
+      else if(operation==='saveDefaults')result=window.ItemBloomSaveReportDefaults(id);
      else if(typeof id==='string'&&id.length<150)result=await window.ItemBloomReadAssessment(id);
      else throw Error('Invalid TOS assessment ID.');
     }catch(ex){ok=false;error=String(ex?.message||'Unable to read TOS assessment.');}
@@ -188,10 +212,6 @@
    })();
    return;
   }
-  if(event.data?.type==='IB_WORKSPACE_SAVED')void refreshWorkspaces();
- });
- window.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&overlay&&document.activeElement!==frame){event.preventDefault();requestClose();}
  });
  window.addEventListener('pageshow',()=>void refreshWorkspaces());
  void refreshWorkspaces();
