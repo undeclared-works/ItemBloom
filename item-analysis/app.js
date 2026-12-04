@@ -277,7 +277,7 @@ function renderImport(){const d=state.data; if(!d){$('emptyState').classList.rem
  $('goEditResponses').classList.toggle('hide',isAggregate()||!d.learners?.length);
  $('searchLearner').closest('label').classList.toggle('hide',isAggregate());
  const correctOnly=d.entryMode==='aggregate';
- $('tab-key').textContent=correctOnly?'3 · Answer Key (optional)':'3 · Answer Key';
+ $('tab-key').lastElementChild.textContent=correctOnly?'Answer Key (optional)':'Answer Key';
  $('goEditKey').textContent=correctOnly?'✎ Optional answer key & points':'✎ Edit answer key & points';
  displayWarnings();refreshReadiness();renderAnswerKeyPreview();if(isAggregate())renderAggregateGrid();else renderResponseGrid();renderPaperPreview();renderSectionPanel();
 }
