@@ -83,7 +83,7 @@ test('beta.11 to beta.14 development upgrade, offline OPFS, and cross-tab save c
  await second.locator('#themeToggle').click();await second.locator('#themeSelect').selectOption('dark');
  await second.locator('#homeNav').click();
  await second.locator('#newAssessment').click();
- assert.deepEqual(await second.evaluate(()=>state.dist),[30,20,20,20,5,5]);
+ assert.deepEqual(await second.evaluate(()=>state.dist),[40,20,20,10,5,5]);
  assert.equal(await second.evaluate(()=>state.header.school),'Test school');
  assert.deepEqual(errors,[]);
 });

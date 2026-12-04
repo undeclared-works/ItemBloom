@@ -12,7 +12,7 @@ test('create, edit, select, pool and reopen a managed correct-count section',{ti
  const ctx=await browser.newContext({serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto('http://127.0.0.1:'+server.address().port+'/ItemBloom/');await page.waitForFunction(()=>document.body.classList.contains('home-mode'));
  await page.locator('#uploadAnalysisCSV').click();
- const frame=page.frameLocator('iframe[title="ItemBloom Item Analysis"]');
+ const frame=page.frameLocator('iframe[title="Item Analysis"]');
  await frame.locator('#manualCorrectStart').click();
  await frame.locator('#manualItems').fill('3');await frame.locator('#manualExaminees').fill('2');await frame.locator('#manualLabel').fill('Section acceptance');
  await frame.locator('#manualSetupForm button[type=submit]').click();await frame.locator('#analysisSections').fill('Sapphire');await frame.locator('#analysisSections').press('Tab');
@@ -23,20 +23,20 @@ test('create, edit, select, pool and reopen a managed correct-count section',{ti
  for(let j=1;j<=3;j++)await editor.getByLabel('Correct count item '+j,{exact:true}).fill(String(4-j));
  await editor.getByRole('button',{name:'Save section',exact:true}).click();await editor.waitFor({state:'detached'});
  assert.match(await frame.locator('#sectionPanel').innerText(),/Emerald/);
- await frame.locator('#analyzeButton').click();await frame.locator('#analysisView').waitFor({state:'visible'});assert.match(await frame.locator('#analysisSummary').innerText(),/50\.00%/);
+ await frame.locator('#tab-analysis').click();await frame.locator('#analysisView').waitFor({state:'visible'});assert.match(await frame.locator('#analysisSummary').innerText(),/50\.00%/);
  assert.match(await frame.locator('#statisticalDetails').innerText(),/Not Available/);
  await frame.locator('#tab-import').click();await frame.locator('#sectionPanel').getByRole('button',{name:'Edit',exact:true}).click();
  editor=frame.locator('dialog.ib-section-editor[open]');await editor.getByLabel('Correct count item 3',{exact:true}).fill('4');await editor.getByRole('button',{name:'Save section',exact:true}).click();await editor.waitFor({state:'detached'});
  await frame.locator('#sectionPanel').getByRole('button',{name:'Select all sections',exact:true}).click();
- await frame.locator('#analyzeButton').click();await frame.locator('#analysisView').waitFor({state:'visible'});
+ await frame.locator('#tab-analysis').click();await frame.locator('#analysisView').waitFor({state:'visible'});
  // Primary: 6/6. Emerald: 9/12. Pooled: 15/18 = 83.33%.
  assert.match(await frame.locator('#analysisSummary').innerText(),/83\.33%/);assert.match(await frame.locator('#statisticalDetails').innerText(),/Sapphire \(2\).*Emerald \(4\)/);
  await page.getByRole('button',{name:'Close Item Analysis workspace',exact:true}).click();
- await page.locator('iframe[title="ItemBloom Item Analysis"]').waitFor({state:'detached'});
+ await page.locator('iframe[title="Item Analysis"]').waitFor({state:'detached'});
  const card=page.locator('#analysisWorkspaceList [data-analysis-id]').first();await card.waitFor({state:'visible'});await card.dblclick();
  await frame.locator('#resultsState').waitFor({state:'visible'}).catch(()=>{});
  // A saved analysis view may reopen automatically; use the import tab before inspection.
  await frame.locator('#tab-import').click();assert.match(await frame.locator('#sectionPanel').innerText(),/Emerald/);
- await frame.locator('#sectionPanel').getByRole('button',{name:'Select all sections',exact:true}).click();await frame.locator('#analyzeButton').click();
+ await frame.locator('#sectionPanel').getByRole('button',{name:'Select all sections',exact:true}).click();await frame.locator('#tab-analysis').click();
  assert.match(await frame.locator('#analysisSummary').innerText(),/83\.33%/);assert.deepEqual(errors,[]);
 });
