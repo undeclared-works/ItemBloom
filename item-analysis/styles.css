@@ -166,7 +166,7 @@ h1,h2,h3{color:var(--heading)}
 input,select,.ib-paper-label textarea,.bulkkeys textarea,.ib-manual-fields input{background:var(--field);color:var(--text);border-color:var(--border)}
 .empty-state,.metric,.analysiscontrols,.actionbox,.ib-optional-panel,.keybar,.bulkkeys,.dropzone,.keygridwrap,.gridwrap,.ib-paper-in-inspect,.detailtext,.ib-section-setting,.ib-count-cell,.ib-option-count-card,.ib-report-option,.ib-intervention-card,.ib-settings-signature{background:var(--surface);border-color:var(--border);color:var(--text)}
 .keytable th,thead th,.detailtable th,thead th.number,thead th.name{background:var(--soft);color:var(--heading)}td.name,td.number{background:var(--surface);color:var(--text)}.gridwrap table th,.gridwrap table td{border-color:var(--border)}tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbody tr:hover{background:var(--soft)}
-.choice{background:var(--field);border-color:var(--border);color:var(--text)}.choice.selected{background:var(--accent);border-color:var(--accent);color:var(--button-ink)}.key-card{background:var(--surface);border-color:var(--border)}.key-card-title{color:var(--heading)}
+.choice{background:var(--field);border-color:var(--border);color:var(--text)}.choice.selected{background:#2165ad;border-color:#194f89;color:#fff}.key-card{background:var(--surface);border-color:var(--border)}.key-card-title{color:var(--heading)}
 .notice.info,.scoring-help{background:var(--soft);border-color:var(--border);color:var(--text)}.close{border-radius:7px}
 .ib-manual-actions button{background:var(--field);border-color:var(--border);color:var(--text)}
 dialog{background:var(--surface);color:var(--text)}dialog::backdrop{background:rgba(12,25,38,.62)}.dialogbody>.subtle,.head p,.subtle{color:var(--muted)}
