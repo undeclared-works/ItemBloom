@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-async function returnHome(page){await page.locator('#homeNav').click();const overlay=page.locator('#leaveOverlay');if(await overlay.isVisible())await page.locator('#leaveSave').click();await page.locator('iframe[title="Item Analysis"]').waitFor({state:'detached'});}
+async function returnHome(page){await page.locator('#homeNav').click();const dialog=page.locator('.leave-dialog:has(#analysisLeaveTitle)');if(await dialog.isVisible())await dialog.getByRole('button',{name:/Save/}).click();await page.locator('iframe[title="Item Analysis"]').waitFor({state:'detached'});}
 test('Adaptive reports, native exports and saved intervention draft',{timeout:120000},async t=>{
  const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'};
  const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.replace(/^\/ItemBloom\/?/,'')||'index.html';const file=path.resolve(root,name);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);});
