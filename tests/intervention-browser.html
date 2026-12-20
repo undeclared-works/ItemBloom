@@ -1,0 +1,83 @@
+<!doctype html><title>ItemBloom live report regression · synthetic data</title>
+<output>Testing…</output><iframe width="980" height="690" src="../item-analysis/index.html"></iframe>
+<script>
+const w=document.querySelector('iframe').contentWindow;
+const delay=t=>new Promise(resolve=>setTimeout(resolve,t));
+async function until(check,label){
+ for(let n=0;n<155;n++){if(check())return;await delay(40);}
+ throw Error(label);
+}
+const source={id:'sample1',title:'Math',sourceFile:'Math.json',grade:'GRADE 8',subject:'Math',total:3,rows:[{id:'r1',text:'Add numbers'}],itemNumbers:[[[1,2],[3],[],[],[],[]]],header:{school:'Original school'},reportHeaderVersion:2};
+onmessage=e=>{
+ if(e.source!==w||e.origin!==location.origin)return;
+ const {requestId,operation,type}=e.data;
+ if(type==='IB_TOS_BRIDGE_REQUEST')w.postMessage({type:'IB_TOS_BRIDGE_RESPONSE',requestId,ok:true,result:operation==='list'?[source]:operation==='read'?source:{}},location.origin);
+};
+onload=async()=>{
+ const output=document.querySelector('output'); w.onunhandledrejection=e=>console.log(e.reason);
+ try{
+ const $=id=>w.document.getElementById(id),click=id=>$(id).click();
+ const fill=(el,v)=>{el.value=v;for(const type of ['input','change'])el.dispatchEvent(new w.Event(type,{bubbles:true}));};
+ w.confirm=()=>true;
+ click('snapshotButton');
+ const apply=()=>w.document.querySelector('#snapshotPicker .primary');
+ await until(()=>apply()&&!apply().disabled,'TOS picker');apply().click();
+ await until(()=>$('snapshotLabel').textContent.includes('Math.json'),'staged TOS');
+ source.rows[0].text='Changed source';
+ click('openImport');click('manualCorrectStart');fill($('manualItems'),3);fill($('manualExaminees'),2);fill($('manualLabel'),'Sample');
+ $('manualSetupForm').querySelector('[type=submit]').click();
+ const count=j=>w.document.querySelector('[aria-label="Number correct for question '+j+'"]');
+ await until(()=>count(3),'counts');
+ for(let i=1;i<=3;i++)fill(count(i),2);
+ const score=()=>$('liveScore').textContent;
+ await until(()=>score().includes('100.00%'),'initial score');
+ fill(count(1),3);await until(()=>$('tab-analysis').disabled&&!score().includes('100.00%'),'block invalid count');
+ fill(count(1),1);await until(()=>score().includes('83.33%'),'recalculated score');
+ const paper=$('livePaper');
+ for(const id of ['tab-analysis','planTab','summaryTab']){
+  const previous=paper.srcdoc;click(id);
+  await until(()=>!paper.hidden&&paper.srcdoc!==previous,id);
+ }
+ await until(()=>paper.contentDocument.querySelector('header')?.title,'report ready');
+ const slider=w.document.querySelector('[aria-label="Report zoom"]');
+ fill(slider,100);
+ paper.contentDocument.dispatchEvent(new w.WheelEvent('wheel',{ctrlKey:true,deltaY:-120,cancelable:true}));
+ if(slider.value!=='105')throw Error('wheel zoom '+slider.value);
+ paper.contentDocument.dispatchEvent(new w.KeyboardEvent('keydown',{ctrlKey:true,key:'0'}));
+ if(slider.value!=='100')throw Error('reset zoom');
+ if(!paper.srcdoc.includes('Add numbers')||paper.srcdoc.includes('Changed source'))throw Error('source change leaked');
+ click('profileButton');
+ const editor=w.document.querySelector('dialog[open]');
+ fill(editor.querySelector('textarea'),'Local addition');
+ Array.from(editor.querySelectorAll('button')).find(b=>b.textContent==='Save profile').click();
+ await until(()=>paper.srcdoc.includes('Local addition'),'local mapping refresh');
+ if(source.rows[0].text!=='Changed source')throw Error('source overwritten');
+ await until(()=>paper.contentDocument.querySelector('header')?.title,'interactive header');
+ paper.contentDocument.querySelector('header').click();
+ await until(()=>w.document.querySelector('dialog[open]'),'report settings');
+ const settings=w.document.querySelector('.ib-analysis-settings');
+ const pass=settings.querySelector('[aria-label="Passing threshold (%)"]');
+ if(pass.value!=='75')throw Error('default passing threshold '+pass.value);
+ settings.close();
+ click('planTab');await until(()=>!$('editPlan').hidden,'plan editing');
+ click('editPlan');await until(()=>w.document.querySelector('.ib-formal-reports[open] .planEditor'),'open plan');
+ const panel=w.document.querySelector('.planEditor');
+ const pick=[...panel.querySelectorAll('label')].find(l=>l.textContent.includes('LC 1'));
+ if(!pick||pick.querySelector('input').checked)throw Error('unexpected automatic selection');
+ pick.querySelector('input').click();
+ await until(()=>panel.querySelector('[name=activity]'),'manual selection');
+ fill(panel.querySelector('[name=activity]'),'Practice addition with objects.');
+ const preview=w.document.querySelector('.ib-report-preview');
+ await until(()=>preview.srcdoc.includes('Practice addition with objects.'),'live plan preview');
+ await until(()=>preview.contentDocument?.querySelector('.strategic-plan th'),'table in preview');
+ const headings=[...preview.contentDocument.querySelectorAll('.strategic-plan th')];
+ if(headings.length!==10||headings[2].textContent!=='Target Clientele')throw Error('target column '+headings.length);
+ const save=w.document.querySelector('.ib-report-confirm');save.click();
+ await until(()=>!save.disabled,'save plan');
+ w.document.querySelector('.ib-report-close').click();
+ await until(()=>paper.srcdoc.includes('Practice addition with objects.'),'retained plan');
+ output.value='PASS';
+ }catch(e){output.value='FAIL '+e.message;}
+ console.log(output.value);
+};
+</script>

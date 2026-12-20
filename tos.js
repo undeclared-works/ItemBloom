@@ -203,3 +203,15 @@ function tosRemember(){
    d.append(content,label,actions);d.showModal();
  };
 })();
+
+// Optional Gemini Interactions request. The key never crosses the frame boundary.
+window.ItemBloomSuggestPlan=async prompt=>{
+ if($('aiMode').value!=='direct'||!$('apiKey').value.trim())throw Error('Configure the direct Gemini connection in TOS or use the copy and paste option.');
+ const model=$('geminiModel').value.trim();
+ if(!/^gemini-[a-z0-9][a-z0-9.-]{1,70}$/.test(model))throw Error('Select a valid Gemini model.');
+ const request=geminiRequest(model,prompt);
+ request.response_format.schema={type:'object',properties:{entries:{type:'array',items:{type:'object',properties:{id:{type:'string'},skills:{type:'string'},activity:{type:'string'}},required:['id','skills','activity']}}},required:['entries']};
+ const res=await fetch(GEMINI_URL,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':$('apiKey').value.trim()},body:JSON.stringify(request),signal:AbortSignal.timeout(90000)});
+ if(!res.ok)throw Error('Gemini request failed (HTTP '+res.status+'). Try copy and paste.');
+ return decodeGeminiInteraction(await res.json());
+};

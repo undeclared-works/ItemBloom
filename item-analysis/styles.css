@@ -254,3 +254,16 @@ tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbo
 .tabs .tab{white-space:normal}
 #snapshotPicker{max-width:min(94vw,560px)}
 #snapshotPicker select{width:100%;margin:14px 0}
+.planEditor{padding:6px 0;font-size:13px}
+.planEditor button,.planPopup button{margin:3px 4px 4px 0;font-size:12px;padding:7px 10px}
+.planCard{padding:8px;border:1px solid var(--border,#d7dedb);border-radius:9px;margin:6px 0 12px}
+.planCard summary{cursor:pointer;font-weight:650}
+.planEditor .planCheck{display:flex;align-items:flex-start;gap:6px;margin:9px 0;overflow-wrap:anywhere}
+.planCheck input{width:18px!important;flex:none}
+.planCard label:not(.planCheck){display:block;margin-top:10px}
+.planCard :is(textarea,input:not([type=checkbox]),select),.planPopup textarea{width:100%;max-width:100%;display:block;margin:4px 0;padding:7px}
+.planCard textarea{min-height:96px;resize:vertical}
+.planPopup{width:min(620px,95vw);max-height:88dvh;overflow:auto}
+.planPopup .dialogbody{display:block}
+.planAI{background:#e5dfff;color:#483090}
+.planCard p{overflow-wrap:anywhere}
