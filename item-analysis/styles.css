@@ -234,3 +234,9 @@ tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbo
 .ib-section-setup .ib-section-drop{flex:1 1 100%;padding:14px;text-align:center}
 .ib-section-drop input{display:block;margin:8px auto 0;max-width:100%}
 .ib-section-drop.dragging{background:var(--soft);color:var(--heading);border-color:var(--step-marker,var(--accent))}
+
+#analysisFileBar:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+#analysisDocumentName{max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#documentStatus{margin-right:auto;font-size:13px}
+#saveDocument{background:#137445;color:white}
+@media print{#analysisFileBar{display:none!important}}

@@ -57,7 +57,7 @@
  function prepare(decoded,choice,newId){
   if(!['copy','replace','new','cancel'].includes(choice))throw Error('Unknown restore action');if(choice==='cancel')return null;
   const record=structuredClone(decoded.record);
-  if(choice==='copy'){if(!text(newId)||newId===record.metadata.id)throw Error('A copy needs a new identity');const oldId=record.metadata.id;record.metadata.id=newId;if(decoded.kind==='workspace'&&record.snapshot.scopeIds)record.snapshot.scopeIds=record.snapshot.scopeIds.map(id=>id===oldId?newId:id);if(decoded.kind==='workspace')record.metadata.filename=(record.metadata.filename||'Analysis')+' (Restored copy)';else record.metadata.title=(record.metadata.title||'Extraction')+' (Restored copy)';}
+  if(choice==='copy'){if(!text(newId)||newId===record.metadata.id)throw Error('A copy needs a new identity');const oldId=record.metadata.id;record.metadata.id=newId;if(decoded.kind==='workspace'&&record.snapshot.scopeIds)record.snapshot.scopeIds=record.snapshot.scopeIds.map(id=>id===oldId?newId:id);if(decoded.kind==='workspace'&&record.metadata.documentName)record.metadata.documentName+=' (Restored copy)';if(decoded.kind==='workspace')record.metadata.filename=(record.metadata.filename||'Analysis')+' (Restored copy)';else record.metadata.title=(record.metadata.title||'Extraction')+' (Restored copy)';}
   return {kind:decoded.kind,record};
  }
  return {decode,prepare,exportWorkspace,MAX_BYTES};

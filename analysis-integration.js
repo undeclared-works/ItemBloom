@@ -63,7 +63,7 @@
     iconAction('backup','Download item analysis backup','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg>',async()=>{
      try{const item=await readWorkspace(entry.id);if(!item)throw Error('Record is missing.');
       const blob=new Blob([globalThis.ItemBloomBackup.exportWorkspace(item)],{type:'application/json'});
-      const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ItemBloom-ItemAnalysis-'+String(entry.filename||entry.id).replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,90)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ItemBloom-ItemAnalysis-'+String(entry.documentName||entry.filename||entry.id).replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,90)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
      }catch(ex){notify('Cannot download Item Analysis backup: '+ex.message);}
     });
     iconAction('delete','Delete item analysis','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v6m4-6v6"/></svg>',async()=>{
@@ -74,7 +74,7 @@
     card.classList.add('ib-selectable');card.classList.toggle('ib-selected',selected);actions.hidden=!selected;
     card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-expanded',String(selected));
     card.setAttribute('aria-label','Select '+(entry.filename||'item analysis')+' actions; double click to open');
-    card.dataset.analysisId='workspace:'+entry.id;
+    card.homeMeta=entry;card.dataset.analysisId='workspace:'+entry.id;
     const toggle=()=>{window.itemBloomHomeSelectedAnalysis=window.itemBloomHomeSelectedAnalysis===card.dataset.analysisId?'':card.dataset.analysisId;document.dispatchEvent(new Event('ib-analysis-selection'));};
     card.addEventListener('click',event=>{if(!event.target.closest('button'))toggle();});
     card.addEventListener('dblclick',event=>{if(!event.target.closest('button')){event.preventDefault();openWorkspace(entry.id);}});
@@ -83,6 +83,22 @@
    }
   }catch(ex){list.replaceChildren();const error=document.createElement('div');error.className='recent-meta';error.textContent='Item Analysis workspace storage unavailable: '+ex.message;list.append(error);}
  }
+ window.ItemBloomAnalysisFiles={
+  refresh:refreshWorkspaces,
+  async edit(entry,copy){
+   const current=ItemBloomDocuments.nameOf(entry);
+   const pending=fileAction('rename',copy?current.slice(0,130)+' (Copy)':current,false);
+   document.getElementById('fileActionTitle').textContent=copy?'Duplicate Item Analysis':'Rename Item Analysis';
+   document.getElementById('fileActionSubmit').textContent=copy?'Save Copy':'Rename';
+   const result=await pending;
+   if(!result)return;
+   const conn=await db();
+   try{
+    await ItemBloomDocuments.commit(conn,{id:entry.id,expectedMeta:entry,name:result.name,copy});
+    await refreshWorkspaces();
+   }finally{conn.close();}
+  }
+ };
  function mountWorkspace(){
   frameReady=false;workspace=document.createElement('section');workspace.id='analysisWorkspace';workspace.setAttribute('aria-label','Item Analysis');
   frame=document.createElement('iframe');frame.title='Item Analysis';frame.setAttribute('allow','');workspace.append(frame);document.querySelector('main.workarea').append(workspace);document.body.classList.add('analysis-mode');
@@ -110,18 +126,23 @@
    const message=document.createElement('p');message.id='analysisLeaveMessage';
    const detail=document.createElement('p');detail.className='subtle';
    const actions=document.createElement('div');actions.className='leave-actions';
-   const save=btn('Save draft and leave',()=>finish('save'),'btn');
+   const field=document.createElement('label'),name=document.createElement('input');
+   field.textContent='File name · shown in Recent Documents';name.maxLength=140;field.append(name);
+   const save=btn('Save and leave',()=>finish('save'),'btn');
    const discard=btn('Discard draft',()=>finish('discard'),'btn secondary');
    const cancel=btn('Cancel',()=>finish('cancel'),'btn ghost');
-   actions.append(save,discard,cancel);panel.append(title,message,detail,actions);overlay.append(panel);document.body.append(overlay);
+   actions.append(save,discard,cancel);panel.append(title,message,detail,field,actions);overlay.append(panel);document.body.append(overlay);
    let resolver=null;const finish=value=>{overlay.classList.add('hidden');const done=resolver;resolver=null;if(done)done(value);};
    overlay.addEventListener('click',event=>{if(event.target===overlay)finish('cancel');});
-   document.addEventListener('keydown',event=>{if(overlay.classList.contains('hidden'))return;if(event.key==='Escape'){event.preventDefault();finish('cancel');}else if(event.key==='Tab'){const list=[save,discard,cancel],first=list[0],last=list[list.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
-   leavePrompt={overlay,panel,message,detail,save,discard,cancel,setResolver(fn){resolver=fn;}};
+   document.addEventListener('keydown',event=>{if(overlay.classList.contains('hidden'))return;if(event.key==='Escape'){event.preventDefault();finish('cancel');}else if(event.key==='Tab'){const list=field.hidden?[save,discard,cancel]:[name,save,discard,cancel],first=list[0],last=list[list.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+   leavePrompt={overlay,panel,message,detail,field,name,save,discard,cancel,setResolver(fn){resolver=fn;}};
   }
-  const p=leavePrompt;p.message.textContent=state.newDraft?'Save this new Item Analysis draft before returning Home?':'Save your changes to this Item Analysis before returning Home?';
+  const p=leavePrompt;
+  p.field.hidden=!state.needsName;
+  p.name.value=state.needsName?safeName(state.title.replace(/\.(csv|xlsx?|json)$/i,'')):'';
+  p.message.textContent=state.newDraft?'Save this new Item Analysis draft before returning Home?':'Save your changes to this Item Analysis before returning Home?';
   p.detail.textContent=state.newDraft?'Your draft is saved locally while you work. Discard removes this new draft.':state.canDiscard===false?'Changes are saved locally, but a safe starting checkpoint is unavailable. Save or cancel to keep the existing workspace safe.':`Your edits are saved locally while you work. Discard restores the version from when you opened “${state.title||'Item Analysis'}”.`;
-  p.discard.textContent=state.newDraft?'Discard draft':'Discard changes';p.discard.disabled=state.canDiscard===false;p.discard.title=p.discard.disabled?'A safe discard checkpoint is unavailable.':'';p.overlay.classList.remove('hidden');p.cancel.focus();
+  p.discard.textContent=state.newDraft?'Discard draft':'Discard changes';p.discard.disabled=state.canDiscard===false;p.discard.title=p.discard.disabled?'A safe discard checkpoint is unavailable.':'';p.overlay.classList.remove('hidden');if(state.needsName){p.name.focus();p.name.select();}else p.cancel.focus();
   return new Promise(resolve=>p.setResolver(resolve));
  }
  async function requestClose(action='save'){
@@ -130,14 +151,14 @@
   const target=frame?.contentWindow;if(!target||!frameReady){resetHomeControl();alert('Item Analysis is still loading. Please wait a moment, then choose Home again.');return;}
   const ack=action==='discard'?'IB_WORKSPACE_DISCARD_READY':'IB_WORKSPACE_CLOSE_READY',type=action==='discard'?'IB_WORKSPACE_DISCARD_REQUEST':'IB_WORKSPACE_CLOSE_REQUEST';
   let settled=false;const onAck=event=>{if(!validFrameMessage(event,target)||event.data?.type!==ack)return;settled=true;window.removeEventListener('message',onAck);clearTimeout(timeout);if(event.data.ok){finishClose();return;}resetHomeControl();alert(event.data.error||'The Item Analysis could not be safely '+(action==='discard'?'discarded.':'saved. Your workspace remains open.'));};
-  window.addEventListener('message',onAck);target.postMessage({type},(location.origin==='null'||location.protocol==='file:')?'*':location.origin);
+  window.addEventListener('message',onAck);target.postMessage({type,documentName:sessionState.needsName?leavePrompt?.name.value:undefined},(location.origin==='null'||location.protocol==='file:')?'*':location.origin);
   const timeout=setTimeout(()=>{if(settled)return;window.removeEventListener('message',onAck);if(!workspace)return;resetHomeControl();alert('Item Analysis did not respond. Your workspace remains open; nothing was discarded.');},8000);
  }
  async function handleHomeRequest(){
   const current=await querySessionState();if(!workspace)return;
   if(current.loading){alert('Item Analysis is still loading. Please wait a moment, then choose Home again.');return;}
   sessionState=current;
-  const choice=current.changed?await askLeave(current):'save';if(choice==='cancel'||!workspace)return;
+  const choice=current.changed||current.needsName?await askLeave(current):'save';if(choice==='cancel'||!workspace)return;
   await requestClose(choice==='discard'?'discard':'save');
  }
  const backupStore=kind=>kind==='workspace'?STORE:'itembloom-item-analysis-v1';
@@ -193,7 +214,7 @@
  window.addEventListener('message',event=>{
   if(!workspace||event.source!==frame?.contentWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin))return;
   if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;return;}
-  if(event.data?.type==='IB_WORKSPACE_SESSION_STATE'){sessionState={...sessionState,...event.data};return;}
+  if(event.data?.type==='IB_WORKSPACE_SESSION_STATE'){if(event.data.ready===true)frameReady=true;sessionState={...sessionState,...event.data};return;}
   if(event.data?.type==='IB_WORKSPACE_LEAVE_STATE'){const resolve=leaveQueries.get(event.data.requestId);if(resolve){sessionState={...sessionState,...event.data};resolve(event.data);}return;}
   if(event.data?.type==='IB_WORKSPACE_SAVED'){void refreshWorkspaces();return;}
   if(event.data?.type==='IB_TOS_BRIDGE_REQUEST'){

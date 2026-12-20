@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#265d91"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><title>ItemBloom v1.0.0-beta.14-dev — TOS Builder & Item Analysis</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#265d91"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><title>ItemBloom v1.0.0-beta.15-dev — TOS Builder & Item Analysis</title><style>
 /* Answer Sheet Maker is unavailable in this pilot. */
 :root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#233b2b;background:#f5f7f4;--green:#245f43;--line:#dce7de;--muted:#5f7266}
 *{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
@@ -583,10 +583,10 @@ body[data-theme="dark"] .home-columns>.ib-v5-panel.card{background:rgba(20,38,52
 .page[data-page="4"] #resultCard>.report{resize:vertical;min-height:56px;max-height:60vh;overflow:auto}
 @media print{#printArea .signatures{break-inside:avoid!important;page-break-inside:avoid!important}#printArea .sig{break-inside:avoid!important;page-break-inside:avoid!important}}
 
-</style></head><body>
+</style><link rel="stylesheet" href="./home.css"></head><body>
 <header class="top"><div class="wrap nav-top"><div><div class="brand">Item<em>Bloom</em></div></div><div class="header-actions"><button class="btn header-btn" id="homeNav" type="button">⌂ Home</button><button class="btn header-btn hidden" id="editorSave" type="button" title="Save (Ctrl+S)">Save</button><button class="btn header-btn hidden" id="editorSaveAs" type="button" title="Save As (Ctrl+Shift+S)">Save As</button><div class="edit-history-actions hidden" id="historyActions" aria-label="Undo and redo edits">
 <button type="button" class="history-control" id="undoAction" title="Undo last change (Ctrl+Z)" aria-label="Undo last change" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-<button type="button" class="history-control" id="redoAction" title="Redo change (Ctrl+Y)" aria-label="Redo change" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button></div><span id="modeIndicator" class="mode-indicator hidden">Read-only</span><button class="btn header-btn hidden" id="switchEdit" type="button" title="Edit this assessment">✎ Edit</button><div class="theme-anchor"><button type="button" id="themeToggle" class="theme-gear" aria-label="Settings" aria-expanded="false" aria-controls="themePopover" title="Settings">⚙</button><div class="theme-menu hidden" id="themePopover"><button class="btn secondary" id="homeAnalysisSettings" type="button" style="width:100%;margin-bottom:12px">Assessment &amp; report settings</button><label for="themeSelect">Appearance</label><select id="themeSelect" aria-label="Choose theme"><option value="campus">Campus Breeze</option><option value="sage">Sage Minimal</option><option value="dark">Midnight Studio</option></select></div></div><span class="appversion">v1.0.0-beta.14-dev · Pilot</span></div></div></header>
+<button type="button" class="history-control" id="redoAction" title="Redo change (Ctrl+Y)" aria-label="Redo change" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button></div><span id="modeIndicator" class="mode-indicator hidden">Read-only</span><button class="btn header-btn hidden" id="switchEdit" type="button" title="Edit this assessment">✎ Edit</button><div class="theme-anchor"><button type="button" id="themeToggle" class="theme-gear" aria-label="Settings" aria-expanded="false" aria-controls="themePopover" title="Settings">⚙</button><div class="theme-menu hidden" id="themePopover"><button class="btn secondary" id="homeAnalysisSettings" type="button" style="width:100%;margin-bottom:12px">Assessment &amp; report settings</button><label for="themeSelect">Appearance</label><select id="themeSelect" aria-label="Choose theme"><option value="campus">Campus Breeze</option><option value="sage">Sage Minimal</option><option value="dark">Midnight Studio</option></select></div></div><span class="appversion">v1.0.0-beta.15-dev · Preview</span></div></div></header>
 <nav class="stepbar" aria-label="Builder steps"><div class="wrap step-row">
 <button type="button" data-screen="0" class="step active"><span class="step-no">1</span> Setup &amp; Bloom</button>
 <button type="button" data-screen="1" class="step"><span class="step-no">2</span> Competencies</button>
@@ -628,11 +628,11 @@ body[data-theme="dark"] .home-columns>.ib-v5-panel.card{background:rgba(20,38,52
 <div class="page hidden" data-page="3"><div class="scroll-surface"><section class="card configuration"><div class="line"><h2>5. Output settings</h2><div class="field numbering-inline"><label for="numbering">Item numbering sequence</label><select id="numbering"><option value="vertical">Downward by Bloom level</option><option value="horizontal">Horizontal by competency</option></select></div></div><div class="ib-logo-settings"><img id="customLogoPreview" src="assets/deped-seal.png" alt="Current report logo"><div class="ib-logo-details"><strong>Report logo</strong><span class="hint" id="logoStatus">DepEd logo (default)</span></div><button type="button" class="btn secondary compact" id="chooseReportLogo">Replace logo</button><button type="button" class="btn ghost compact" id="restoreReportLogo">Restore DepEd logo</button><input id="reportLogoFile" class="hidden" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"></div><div class="output-flex"><div class="output-scroll"><h3 class="heading-inline-help">School header and signatories <button type="button" class="help-icon" data-help="output" aria-label="About report title, seal, and signatories" title="About report title, seal, and signatories">?</button></h3><div class="grid two" id="headerFields" style="margin-top:12px"></div></div></div></section></div></div>
 <div class="page hidden" data-page="4"><div class="scroll-surface"><div id="previewPlaceholder" class="card hidden">Complete a valid draft under <strong>Draft &amp; AI</strong> to preview the TOS.</div><section class="card" id="resultCard"><div class="result-controls"><div><h2 style="margin-bottom:5px">Completed Table of Specifications <button type="button" class="help-icon" data-help="preview" aria-label="About TOS preview">?</button></h2><div class="preview-meta-line"><span class="hint" id="resultSubtitle"></span></div></div><div class="controls" style="margin-top:0"><button class="btn secondary" id="exportCSV" type="button">Export CSV</button><button class="btn secondary" id="openAnswerSheet" type="button" disabled aria-disabled="true" title="Answer sheets are not available in this pilot">Answer sheets · Coming soon</button><button class="btn" id="printPDF" type="button">Print / Save as PDF</button></div></div><div class="metrics hidden" id="metrics"></div><div class="zoom-controls" aria-label="Document preview zoom"><span class="zoom-caption">Preview</span><span class="preview-zoom-meta"><span class="compact-meta" id="previewFolderStatus">Default save folder: not selected</span><button type="button" class="help-icon" data-help="summary" aria-label="Assessment summary">?</button></span><button id="fitPreview" type="button" class="btn secondary compact">Fit</button><label for="previewZoom" class="sr-only">Zoom</label><input type="range" id="previewZoom" min="25" max="160" step="1" value="100" aria-label="Document zoom"><output id="zoomValue" for="previewZoom">100%</output></div><div class="table-scroll zoom-viewport" id="previewViewport"><div class="fit-stage" id="fitStage"><div class="print-area visible" id="printArea"><div class="deped-header"><img alt="DepEd seal" class="seal" id="printLogo"/><div class="republic">Republic of the Philippines</div><div class="department">Department of Education</div><div class="region" id="pRegion"></div><div class="division" id="pDivision"></div><div class="school" id="pSchool"></div><div class="town" id="pTown"></div><div class="exam-title"><span id="pExam"></span><div>TABLE OF SPECIFICATIONS</div></div></div><div class="tos-meta"><div>Grade Level: <strong id="pGrade"></strong></div><div>Subject: <strong id="pSubject"></strong><span id="pSectionWrap" class="hidden"> · Section: <strong id="pSection"></strong></span></div><div>SY: <strong id="pSY"></strong></div></div><table class="printtable"><colgroup><col style="width:6.1%"/><col style="width:24.5%"/><col style="width:5.5%"/><col style="width:5.4%"/><col style="width:5.6%"/><col span="6" style="width:8.82%"/></colgroup><thead><tr><th rowspan="4">Week<br/>No.</th><th rowspan="4">Learning Competencies<br/>(Copied from BOW)</th><th rowspan="4" id="tosContactHeader">No. of<br/>Contact<br/>days</th><th rowspan="4">Weight</th><th rowspan="4">No. of<br/>Items</th><th colspan="6">Placement of Items</th></tr><tr class="phasehead"><th colspan="2">Easy</th><th colspan="2">Average</th><th colspan="2">Difficult</th></tr><tr><th colspan="6" style="padding:2px">No. of items for revised Bloom's Taxonomy (Cognitive Domain)</th></tr><tr class="levels"><th>Remembering<br/><span id="pct0"></span></th><th>Understanding<br/><span id="pct1"></span></th><th>Applying<br/><span id="pct2"></span></th><th>Analyzing<br/><span id="pct3"></span></th><th>Evaluating<br/><span id="pct4"></span></th><th>Creating<br/><span id="pct5"></span></th></tr></thead><tbody id="tosBody"></tbody><tfoot id="tosFoot"></tfoot></table><div class="signatures" id="signatures"></div></div></div></div><div class="report" id="report"></div></section></div></div>
 </main>
-<footer class="bottomnav"><div class="wrap bottom-inner"><button class="btn ghost" id="backStep" type="button">Back</button><div class="bottom-label"><span id="documentName"></span> <span id="stepProgress">Step 1 of 5 · Setup &amp; Bloom</span><span class="save-indicator" id="saveIndicator"> · Browser draft only</span></div><button class="btn" id="nextStep" type="button">Next: Competencies</button></div></footer><footer class="brand-footer">ItemBloom · <strong>☕</strong> brewed by <strong>that guy</strong> <strong>from Callang</strong> · Nothing grand- just some things worth building.</footer>
+<footer class="bottomnav"><div class="wrap bottom-inner"><button class="btn ghost" id="backStep" type="button">Back</button><div class="bottom-label"><span id="documentName"></span> <span id="stepProgress">Step 1 of 5 · Setup &amp; Bloom</span><span class="save-indicator" id="saveIndicator"> · Browser draft only</span></div><button class="btn" id="nextStep" type="button">Next: Competencies</button></div></footer><footer class="brand-footer">ItemBloom · <strong>☕</strong> brewed by <strong>that guy</strong> <strong>from Callang</strong> · Nothing grand—just some things worth building.</footer>
 <div id="helpOverlay" class="help-overlay hidden" role="presentation"><section class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1"><div class="help-dialog-head"><h2 id="helpTitle">Help</h2><button type="button" id="helpClose" aria-label="Close help" class="help-close">×</button></div><div id="helpText" class="help-dialog-text"></div><div class="help-actions"><button type="button" id="helpDone" class="btn secondary">Got it</button></div></section></div>
 <div id="fileActionOverlay" class="file-action-overlay hidden" role="presentation"><form id="fileActionForm" class="file-action-dialog" role="dialog" aria-modal="true" aria-labelledby="fileActionTitle">
 <h2 id="fileActionTitle">Save assessment</h2>
-<div class="field" id="fileNameField"><label for="fileActionName">Assessment name</label><input id="fileActionName" required maxlength="140" autocomplete="off" /></div>
+<div class="field" id="fileNameField"><label for="fileActionName">File name · shown in Recent Documents</label><input id="fileActionName" required maxlength="140" autocomplete="off" /></div>
 <div class="field" id="fileFolderField"><label for="fileActionFolder">Save in folder</label><select id="fileActionFolder"></select></div>
 <div class="field" id="newSubfolderField"><label for="fileActionSubfolder">New subfolder (optional)</label><input id="fileActionSubfolder" maxlength="80" placeholder="e.g. Grade 7 or Term 2" autocomplete="off" /></div>
 <div id="fileActionError" role="alert"></div><div class="controls"><button type="button" class="btn ghost" id="fileActionCancel">Cancel</button><button type="submit" class="btn" id="fileActionSubmit">Save</button></div>
@@ -668,7 +668,7 @@ function defaultTermForDate(date=new Date()){const month=date.getMonth()+1;retur
 function defaultSchoolYear(date=new Date()){const year=date.getFullYear(),month=date.getMonth()+1,start=month>=5?year:year-1;return `${start}-${start+1}`;}
 const DEFAULT_BLOOM=[40,20,20,10,5,5];
 function validBloomPreference(pref){return Array.isArray(pref?.dist)&&pref.dist.length===6&&pref.dist.every(n=>Number.isFinite(Number(n))&&Number(n)>=0)&&Math.abs(pref.dist.reduce((sum,n)=>sum+Number(n),0)-100)<1e-7;}
-const defaultHeader={region:'REGION II - CAGAYAN VALLEY',division:'SCHOOLS DIVISION OF ISABELA',school:'CALLANG NATIONAL HIGH SCHOOL',town:'San Manuel',exam:'',sy:defaultSchoolYear(),preparedName:'UU UUU',preparedRole:'TLE Teacher',checkedName:'XX XXX',checkedRole:'Master Teacher I',recommendedName:'YY YYY',recommendedRole:'Head Teacher III',approvedName:'ZZ ZZZ',approvedRole:'Principal III',preparedLabel:'Prepared by:',checkedLabel:'Checked by:',recommendedLabel:'Recommending approval:',approvedLabel:'Approved by:'};
+const defaultHeader={region:'',division:'',school:'',town:'',exam:'',sy:defaultSchoolYear(),preparedName:'UU UUU',preparedRole:'TLE Teacher',checkedName:'XX XXX',checkedRole:'Master Teacher I',recommendedName:'YY YYY',recommendedRole:'Head Teacher III',approvedName:'ZZ ZZZ',approvedRole:'Principal III',preparedLabel:'Prepared by:',checkedLabel:'Checked by:',recommendedLabel:'Recommending approval:',approvedLabel:'Approved by:'};
 const HEADERS=[['region','Region'],['division','Schools Division'],['school','School'],['town','Municipality / Location'],['sy','School year'],['preparedLabel','Prepared by (label)'],['preparedName','Prepared by (name)'],['preparedRole','Prepared by (position)'],['checkedLabel','Checked by (label)'],['checkedName','Checked by (name)'],['checkedRole','Checked by (position)'],['recommendedLabel','Recommending approval (label)'],['recommendedName','Recommending approval (name)'],['recommendedRole','Recommending approval (position)'],['approvedLabel','Approved by (label)'],['approvedName','Approved by (name)'],['approvedRole','Approved by (position)']];
 let state={grade:'GRADE 7',subject:'',section:'',contactUnit:'days',logoData:null,term:defaultTermForDate(),testType:'termexam',otherTestType:'',total:50,manualTotal:false,quotaMode:'percent',dist:[...DEFAULT_BLOOM],numbering:'vertical',rows:[{id:'c1',week:'',text:'',days:1}],header:{...defaultHeader},draftMatrix:null,draftSource:'',draftNotes:[],answerSheet:null};
 let result=null,source='';
@@ -786,6 +786,12 @@ function recordHistoryChange(){if(historyReplaying)return;
  redoStack=[];lastHistoryField=isField?key:'';lastHistoryAt=now;
  historyCurrent=structuredClone(state);updateHistoryControls();
 }
+function retainSavedIdentity(){
+ for(const entry of [...undoStack,...redoStack]){
+  for(const key of ['assessmentId','displayName','createdAt','updatedAt'])entry[key]=state[key];
+ }
+ historyCurrent=structuredClone(state);lastHistoryField='';lastHistoryAt=0;updateHistoryControls();
+}
 function restoreHistorySnapshot(snapshot){historyReplaying=true;
  try{state=structuredClone(snapshot);result=null;source='';setPlacementEdit(false);
   renderTop();
@@ -793,7 +799,7 @@ function restoreHistorySnapshot(snapshot){historyReplaying=true;
    try{const q=computeQuotas();if(draftShapeOK(q)){renderDraftEditor();finalizeDraft()}}catch(ex){console.warn('History preview refresh:',ex.message)}
   }
   updatePreviewAccess();updateBloomPairs();updateModeUI();
-  if(!diskBound||isSavedDirty())rememberDraft();
+  if(!diskBound||isSavedDirty())rememberDraft();else if(currentRecoveryId)clearCurrentRecovery();
   updateSaveIndicator();
  }finally{historyReplaying=false;historyCurrent=structuredClone(state);lastHistoryField='';lastHistoryAt=0;updateHistoryControls()}
 }
@@ -1241,7 +1247,7 @@ function renderRecent(){const root=$('recentAssessments');if(!root)return;root.r
   else{if(!draftPolicy.reason(cachedDrafts[info.id])){icon('⧉','Copy browser draft',null,()=>copyBrowserDraft(info.id));icon('Aa','Rename browser draft',null,()=>renameBrowserDraft(info.id));}icon('🗑','Delete browser draft','btn danger compact',()=>removeCachedDraft(info.id));}
   const selected=window.itemBloomHomeSelectedAssessment===info.id;card.classList.toggle('ib-selected',selected);actions.hidden=!selected;
   card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-expanded',String(selected));card.setAttribute('aria-label','Select '+(info.displayName||info.subject||'assessment')+' actions; double click to open');
-  card.dataset.assessmentId=info.id;
+  card.homeMeta=info;card.dataset.assessmentId=info.id;
   const choose=()=>{
    window.itemBloomHomeSelectedAssessment=window.itemBloomHomeSelectedAssessment===info.id?'':info.id;
    root.querySelectorAll('.ib-selectable').forEach(c=>{
@@ -1274,6 +1280,7 @@ window.ItemBloomSaveReportDefaults=input=>{
  if(draftStorage.blocked.has(PREF_STORE)||draftStorage.blocked.has(globalThis.ItemBloomDefaults.LEGACY))throw Error('Existing settings could not be read safely; no changes were saved.');
  const next=globalThis.ItemBloomDefaults.merge(prefs,legacy,defaultHeader,input);
  if(!draftStorage.writeJSON(PREF_STORE,next))throw Error('Unable to save shared defaults. Check browser storage and retry.');
+ document.dispatchEvent(new Event('ib-defaults-saved'));
  return window.ItemBloomReportDefaults();
 };
 window.ItemBloomReadAssessment=async(id)=>{
@@ -1394,11 +1401,16 @@ async function saveNow(saveAs=false){if(saveCommandBusy)return false;saveCommand
   // Only an explicitly opened, bound assessment can save to its original file.
   // Recovery and Save As always use an independent document.
   if(!saveAs&&diskBound){await scanFolder();const found=savedLocations.get(state.assessmentId);if(!folderHandle||!found||ambiguousAssessmentIds.has(state.assessmentId)||!boundLocation||found.name!==boundLocation.name||found.path!==boundLocation.path||!(found.dir===boundLocation.dir||await found.dir.isSameEntry?.(boundLocation.dir)))throw Error('Original file is unavailable, moved, or ambiguous. Reconnect or use Save As.');
-   if(!await saveToFolder(true))return false;resetUndoHistory();showMessage('Assessment saved.','');return true;
+   if(!await saveToFolder(true))return false;retainSavedIdentity();showMessage('Assessment saved.','');return true;
   }
   let values=await fileAction('save',state.displayName||displayDefaultName(),!!folderHandle,diskBound?boundLocation?.path||'':'');
   if(!values)return false;
-  if(!folderHandle){const snapshot={...structuredClone(state),assessmentId:saveAs||diskBound?newId():state.assessmentId,displayName:values.name};download(JSON.stringify({format:SCHEMA,...snapshot},null,2),fileNameFor(values.name),'application/json');showMessage('Download requested. The recovery draft is retained; verify the downloaded copy before closing.','');return false;}
+  if(!folderHandle){const snapshot={...structuredClone(state),assessmentId:saveAs||diskBound?newId():state.assessmentId,displayName:values.name};download(JSON.stringify({format:SCHEMA,...snapshot},null,2),fileNameFor(values.name),'application/json');
+   if(!diskBound){
+    if(saveAs){currentRecoveryId=null;currentRecoverySourceId=null;}
+    state=snapshot;retainSavedIdentity();rememberDraft();updateSaveIndicator();
+   }
+   showMessage('Download requested. The recovery draft is retained; verify the downloaded copy before closing.','');return false;}
   await ensureFolderWrite();
   for(let attempt=0;attempt<20;attempt++){
    const target=await targetForAction(values),fileName=fileNameFor(values.name);
@@ -1427,7 +1439,7 @@ async function saveNow(saveAs=false){if(saveCommandBusy)return false;saveCommand
    savedFileBaseline=window.ItemBloomSaveGuard.fingerprint({...snapshot,format:SCHEMA});
    savedOriginal=structuredClone(snapshot);savedBaseline=comparable(snapshot);
    
-   await scanFolder();clearCurrentRecovery();resetUndoHistory();updateModeUI();
+   await scanFolder();clearCurrentRecovery();retainSavedIdentity();updateModeUI();
    updateSaveIndicator('Saved to '+(target.path||folderHandle.name));showMessage(existingHandle?'Assessment file overwritten with confirmation.':'Saved: '+values.name,'');return true;
   }
   throw Error('Too many repeated filename conflicts. Choose a different assessment name.');
@@ -1505,7 +1517,7 @@ window.addEventListener('storage',ev=>{if(ev.key===DRAFT_STORE||ev.key===STORE||
 
 // Compact help dialogs: no instructional paragraphs occupying the main workspace.
 const HELP_INFO={
- recent:{title:'Drafts and saved assessments',paragraphs:['DRAFT — a recovery copy kept by this browser. It can be removed from Home and may be lost if browser site data is cleared.','SAVED — a JSON assessment file in your selected folder. Removing it from Home permanently deletes that file after confirmation.','A draft and a saved version may exist for the same assessment. Open either version to continue editing.']},
+ recent:{title:'Recent Documents',paragraphs:['Browse TOS and Item Analysis together. Search by name or pin a document to keep it at the top.','This browser stores recovery drafts and Item Analysis records. Back them up before clearing site data. Reconnect your assessment folder to see its saved files.','Trash hides a document in this browser. Choose Trash and Restore to bring it back. Files in your folder stay in place.']},
  'item-analysis':{title:'Item Analysis: local files and scoring',paragraphs:['Start with ZipGrade/EvalBee CSV or Excel, enter complete learner responses, or enter totals for each answer option. All work stays on this device.','Review all learner responses and the imported answer key. Edit accepted answers, choice count, scoring rules and points; Undo/Redo and restore original key are available.','Complete responses support difficulty, discrimination and distractors. Option totals support difficulty and choice frequencies, but not individual learner performance, discrimination or reliability. Test-paper and TOS links are optional. Workspaces live in local IndexedDB; download backups before clearing browser data.']},
  storage:{title:'Saving assessments',paragraphs:['Create ItemBloom folder: select a folder the browser permits; ItemBloom creates a dedicated ItemBloom Assessments subfolder. Or connect an existing folder.','Saved assessments are read-only until you choose Edit. Changes remain in the editor until Save and exit on the TOS preview; leaving with unsaved edits offers Save, Discard, or Cancel.','Files in the selected folder survive clearing browser data. Browser drafts do not. Use Import assessment on devices without folder picker support, or download a JSON backup.']},
  ai:{title:'AI-assisted item placement',paragraphs:['Generate a ChatGPT prompt and paste its JSON result, or use Gemini with an API connection. ChatGPT copy/paste does not need an API key.','For automatic Gemini, use a secure external HTTPS proxy or a personal Gemini API key for private testing. Never publish an API key in HTML.','AI produces item counts for each competency and Bloom level. ItemBloom checks totals, reconciles numerical mismatches, and keeps every cell teacher-editable.']},
@@ -1639,4 +1651,4 @@ if ('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost
  setInterval(applyPendingUpdate,5000);
 }
 
-</script><script src="./item-analysis.js"></script><script src="./item-analysis/backup.js"></script><script src="./analysis-integration.js"></script></div></body></html>
+</script><script src="./item-analysis.js"></script><script src="./item-analysis/backup.js"></script><script src="./documents.js"></script><script src="./analysis-integration.js"></script><script src="./home.js"></script></div></body></html>

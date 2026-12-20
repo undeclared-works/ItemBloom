@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>ItemBloom v1.0.0-beta.14-dev — Item Analysis</title><link rel="stylesheet" href="styles.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>ItemBloom v1.0.0-beta.15-dev — Item Analysis</title><link rel="stylesheet" href="styles.css"><script src="../documents.js"></script></head>
 <body>
 <nav class="tabs" aria-label="Item Analysis steps">
   <div class="step-row">
@@ -9,6 +9,12 @@
   </div>
 </nav>
 <main class="layout">
+  <div id="analysisFileBar" hidden>
+   <strong id="analysisDocumentName"></strong>
+   <span id="documentStatus" role="status"></span>
+   <button type="button" id="saveDocument">Save</button>
+   <button type="button" id="saveDocumentAs" class="light">Save As</button>
+  </div>
   <div class="head"><div><h1 id="pageTitle">Import Exam Results</h1><p id="pageSubtitle">Import CSV/Excel results, or enter complete responses or option totals—all on this device.</p></div><span class="privacy">● Local processing only</span></div>
   <section id="importView" class="view">
     <div id="emptyState" class="empty-state"><div class="big-icon">▦</div><h2>Create Item Analysis</h2><p>Use a <b>Full Results / Student Responses</b> CSV or Excel export, or choose a manual-entry method. ItemBloom will validate the structure and show the extracted answers before analysis.</p><button class="primary" id="openImport">+ Import EvalBee / ZipGrade File</button><p class="subtle">Or enter complete learner responses or option totals using +New on Home. No login, cloud processing, or AI.</p></div>

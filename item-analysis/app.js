@@ -60,12 +60,81 @@ function recordContext(){
  const grade=String(linked.grade||'').replace(/^GRADE\s+/i,'Grade ').trim();
  return [grade,section,linked.subject||''].filter(Boolean).join(' · ');
 }
+let documentName='',documentCreated='',savingDocument=false;
+function showDocumentState(){
+ const visible=!!state.data&&!!workspaceId;
+ $('analysisFileBar').hidden=!visible;
+ if(!visible)return;
+ $('analysisDocumentName').textContent=documentName||'Untitled Item Analysis';
+ $('documentStatus').textContent=!lastSaveOk?'Save failed':sessionChanged||!documentName?'Draft':'Saved';
+ $('saveDocumentAs').disabled=!sessionCheckpointId||!documentName;
+ $('saveDocumentAs').title=$('saveDocumentAs').disabled?'Save the original before making a copy.':'Save an independent copy';
+}
+function askDocumentName(copy){
+ return new Promise(resolve=>{
+   const dialog=el('dialog',{class:'ib-report-dialog','aria-label':'Name Item Analysis'});
+   const form=el('form',{method:'dialog',class:'dialogbody'});
+   const label=el('label',{},'File name');
+   const field=el('input',{maxlength:'140',required:'required'});
+   field.value=copy?documentName.slice(0,130)+' (Copy)':String(state.data.filename||'Item Analysis').replace(/\.(csv|xlsx?|json)$/i,'').slice(0,140);
+   label.append(field);
+   const cancel=el('button',{type:'button',class:'light'},'Cancel');
+   cancel.onclick=()=>dialog.close();
+   form.append(el('h2',{},copy?'Save As':'Save Item Analysis'),label,el('p',{},'This name will appear in Recent Documents.'),cancel,el('button',{type:'submit',value:'save'},copy?'Save Copy':'Save'));
+   dialog.append(form);document.body.append(dialog);
+   dialog.onclose=()=>{const answer=dialog.returnValue==='save'?field.value:null;dialog.remove();resolve(answer);};
+   dialog.showModal();field.select();
+ });
+}
+async function commitAnalysis(copy=false,provided,leaving=false){
+ if(savingDocument||loadingWorkspace||!state.data)return false;
+ savingDocument=true;
+ const generation=workspaceGeneration,id=workspaceId,api=globalThis.ItemBloomWorkspace;
+ const main=document.querySelector('main');
+ const previous=main.inert;main.inert=true;
+ try{
+   const name=provided??(copy||!documentName?await askDocumentName(copy):documentName);
+   if(name===null||generation!==workspaceGeneration)return false;
+   if(copy&&!sessionCheckpointId)throw Error('Save the original first.');
+   if(!await flushWorkspace()||generation!==workspaceGeneration||workspaceId!==id||conflictBlocked)return false;
+   const oldToken=sessionCheckpointId;
+   if(copy||!documentName){
+     const record=await api.commit({id,name,copy,expected:workspaceBaseline,checkpoint:copy?oldToken:null});
+     if(copy){
+       workspaceId=record.metadata.id;
+       state.scopeIds=record.snapshot.scopeIds;
+       renderSectionPanel();
+     }
+     workspaceBaseline=globalThis.ItemBloomSaveGuard.fingerprint(record);
+     documentName=record.metadata.documentName;
+     documentCreated=record.metadata.createdAt||documentCreated;
+   }
+   sessionCheckpointId=null;sessionNewDraft=false;sessionChanged=false;
+   if(!leaving){
+     try{sessionCheckpointId=await api.checkpoint(workspaceId);}catch{sessionCheckpointId=null;}
+   }
+   sessionCanDiscard=!!sessionCheckpointId;
+   if(oldToken&&!copy)await api.clearCheckpoint(oldToken).catch(()=>{});
+   publishSessionState();
+   return true;
+ }finally{main.inert=previous;savingDocument=false;showDocumentState();}
+}
+function explicitSave(copy){commitAnalysis(copy).catch(error=>alert(error.message));}
+$('saveDocument').onclick=()=>explicitSave(false);
+$('saveDocumentAs').onclick=()=>explicitSave(true);
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&state.data){
+   e.preventDefault();
+   if(!document.querySelector('dialog[open]'))explicitSave(e.shiftKey);
+ }
+});
+
 function safeWorkspaceMeta(){
  if(!state.data)return null;
  const linked=state.linkedAssessment||{};
- return {sectionSummary:state.attachedSections.length?String(state.attachedSections.length+1)+' sections':'',id:workspaceId,source:state.data.provider||state.data.sourceSchema||'Imported',filename:state.data.filename||'Results',linkedAssessmentTitle:linked.title||'',grade:linked.grade||'',subject:linked.subject||'',section:sectionsDisplay(state.sectionsText)||linked.section||'',term:linked.term||'',schoolYear:linked.schoolYear||'',testType:linked.testType||'',otherTestType:linked.otherTestType||'',itemCount:state.data.itemCount,learnerCount:state.data.examineeCount,updatedAt:new Date().toISOString()};
+ return {documentName,createdAt:documentCreated,draft:documentName?'no':'yes',sectionSummary:state.attachedSections.length?String(state.attachedSections.length+1)+' sections':'',id:workspaceId,source:state.data.provider||state.data.sourceSchema||'Imported',filename:state.data.filename||'Results',linkedAssessmentTitle:linked.title||'',grade:linked.grade||'',subject:linked.subject||'',section:sectionsDisplay(state.sectionsText)||linked.section||'',term:linked.term||'',schoolYear:linked.schoolYear||'',testType:linked.testType||'',otherTestType:linked.otherTestType||'',itemCount:state.data.itemCount,learnerCount:state.data.examineeCount,updatedAt:new Date().toISOString()};
 }
-function showSaveFailure(){
+function showSaveFailure(){showDocumentState();
  let status=$('localSaveStatus');
  if(!status){
   status=el('p',{id:'localSaveStatus',class:'notice',role:'status'});
@@ -118,7 +187,7 @@ async function saveWorkspace(){
  });
  return saveSerial;
 }
-function publishSessionState(){if(window.parent!==window)window.parent.postMessage({type:'IB_WORKSPACE_SESSION_STATE',changed:sessionChanged,newDraft:sessionNewDraft,canDiscard:sessionCanDiscard,title:state.data?.filename||'Item Analysis'},tosTargetOrigin);}
+function publishSessionState(){showDocumentState();if(window.parent!==window)window.parent.postMessage({type:'IB_WORKSPACE_SESSION_STATE',ready:!loadingWorkspace,changed:sessionChanged,newDraft:sessionNewDraft,canDiscard:sessionCanDiscard,needsName:!!state.data&&!documentName,title:documentName||state.data?.filename||'Item Analysis'},tosTargetOrigin);}
 function scheduleWorkspaceSave(){
  if(loadingWorkspace||!state.data||!workspaceId)return;
  sessionChanged=true;publishSessionState();dirtyRevision++;
@@ -139,7 +208,9 @@ async function loadWorkspace(id){
  const record=await globalThis.ItemBloomWorkspace.load(id);
  if(!record)throw Error('Saved Item Analysis record not found.');
  const a=record.snapshot;let checkpointReady=false;try{checkpointReady=await globalThis.ItemBloomWorkspace.checkpoint(record.metadata.id);}catch(error){console.warn('Discard checkpoint unavailable:',error);}
- setCSV(a.data,true);workspaceId=record.metadata.id;workspaceBaseline=record.baseline;sessionCheckpointId=checkpointReady||null;sessionNewDraft=false;sessionCanDiscard=checkpointReady;sessionChanged=false;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
+ setCSV(a.data,true);workspaceId=record.metadata.id;
+ documentName=record.metadata.draft==='yes'?'':ItemBloomDocuments.nameOf(record.metadata);
+ documentCreated=record.metadata.createdAt||record.metadata.updatedAt||'';workspaceBaseline=record.baseline;sessionCheckpointId=checkpointReady||null;sessionNewDraft=false;sessionCanDiscard=checkpointReady;sessionChanged=false;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
  state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};state.attachedSections=a.attachedSections||[];state.scopeIds=(a.scopeIds||[]).filter(id=>id===workspaceId||state.attachedSections.some(s=>s.id===id));state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText||state.linkedAssessment?.section||'';state.undo=[];state.redo=[];state.analysis=null;
  $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();const restoredHeader=await restoreLegacyHeader();if(restoredHeader){loadingWorkspace=false;scheduleWorkspaceSave();loadingWorkspace=true;}renderPaperPreview();if(a.view==='analysis'&&((isAggregate()?validAggregate():validKey())||state.scopeIds.length&&!state.scopeIds.includes(workspaceId)))performAnalysis();
  }finally{loadingWorkspace=false;sessionChanged=false;publishSessionState();}
@@ -646,7 +717,7 @@ function setCSV(data,deferRender=false){invalidOptionInputs.clear();responseRowP
  state.choiceCount=Math.max(4,maxAnswer);renderChoiceCount();updateHistoryButtons();keyNotice('');
  if(state.choiceCount>4)data.warnings.push(`Detected option ${String.fromCharCode(64+state.choiceCount)}; the answer choices setting was adjusted from the default 4 to ${state.choiceCount}.`);
  editingLearnerId=null;multipleEntryMode.clear();$('searchLearner').value='';$('passThreshold').value=String(state.threshold);$('groupPercent').value=String(state.groupPercent);updateAnalysisAction();if(!deferRender){refreshReadiness();renderImport();switchView('import');}
- if(!loadingWorkspace){workspaceBaseline=null;sessionCheckpointId=null;sessionNewDraft=true;sessionCanDiscard=true;sessionChanged=false;conflictBlocked=false;workspaceId='ib-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);renderSectionPanel();scheduleWorkspaceSave();void refreshAssessmentOptions();}
+ if(!loadingWorkspace){documentName='';documentCreated=new Date().toISOString();workspaceBaseline=null;sessionCheckpointId=null;sessionNewDraft=true;sessionCanDiscard=true;sessionChanged=false;conflictBlocked=false;workspaceId='ib-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);renderSectionPanel();scheduleWorkspaceSave();void refreshAssessmentOptions();}
  }
 let replacingWorkspace=false;
 async function replaceCSV(data){
@@ -1054,13 +1125,16 @@ window.addEventListener('message',async event=>{
  if(location.origin!=='null'&&location.protocol!=='file:'&&event.origin!==location.origin)return;
  if((location.origin==='null'||location.protocol==='file:')&&event.origin!=='null'&&event.origin!==location.origin)return;
  if(event.data?.type==='IB_OPEN_ANALYSIS_SETTINGS'){void openAnalysisSettings();return;}
- if(event.data?.type==='IB_WORKSPACE_LEAVE_QUERY'){window.parent.postMessage({type:'IB_WORKSPACE_LEAVE_STATE',requestId:event.data.requestId,loading:loadingWorkspace,changed:sessionChanged,newDraft:sessionNewDraft,canDiscard:sessionCanDiscard,title:state.data?.filename||'Item Analysis'},tosTargetOrigin);return;}
+ if(event.data?.type==='IB_WORKSPACE_LEAVE_QUERY'){window.parent.postMessage({type:'IB_WORKSPACE_LEAVE_STATE',requestId:event.data.requestId,loading:loadingWorkspace||savingDocument,changed:sessionChanged,newDraft:sessionNewDraft,canDiscard:sessionCanDiscard,needsName:!!state.data&&!documentName,title:documentName||state.data?.filename||'Item Analysis'},tosTargetOrigin);return;}
  if(event.data?.type==='IB_TOS_BRIDGE_RESPONSE'){
   const pending=tosRequests.get(event.data.requestId);if(!pending)return;clearTimeout(pending.timeout);tosRequests.delete(event.data.requestId);
   if(event.data.ok)pending.resolve(event.data.result);else pending.reject(Error(event.data.error||'TOS linkage failed.'));return;
  }
  if(event.data?.type==='IB_WORKSPACE_CLOSE_REQUEST'){
-  const saved=await flushWorkspace();if(saved){if(sessionCheckpointId)try{await globalThis.ItemBloomWorkspace.clearCheckpoint(sessionCheckpointId);}catch{}sessionChanged=false;publishSessionState();}
+  let saved;
+  try{saved=state.data&&!documentName?await commitAnalysis(false,event.data.documentName,true):await flushWorkspace();}
+  catch(error){window.parent.postMessage({type:'IB_WORKSPACE_CLOSE_READY',ok:false,error:error.message},tosTargetOrigin);return;}
+  if(saved){if(sessionCheckpointId)try{await globalThis.ItemBloomWorkspace.clearCheckpoint(sessionCheckpointId);}catch{}sessionChanged=false;publishSessionState();}
   window.parent.postMessage({type:'IB_WORKSPACE_CLOSE_READY',ok:saved,dirty:dirtyRevision>persistedRevision},tosTargetOrigin);return;
  }
  if(event.data?.type==='IB_WORKSPACE_DISCARD_REQUEST'){

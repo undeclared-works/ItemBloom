@@ -83,7 +83,7 @@
       const selected=window.itemBloomHomeSelectedAnalysis==='legacy:'+meta.id;
       card.classList.add('ib-selectable');card.classList.toggle('ib-selected',selected);actions.hidden=!selected;
       card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-expanded',String(selected));card.setAttribute('aria-label','Select '+(meta.title||'extraction')+' actions; double click to view');
-      card.dataset.analysisId='legacy:'+meta.id;
+      card.homeMeta=meta;card.dataset.analysisId='legacy:'+meta.id;
       const toggle=()=>{window.itemBloomHomeSelectedAnalysis=window.itemBloomHomeSelectedAnalysis===card.dataset.analysisId?'':card.dataset.analysisId;document.dispatchEvent(new Event('ib-analysis-selection'));};
       card.addEventListener('click',e=>{if(!e.target.closest('button'))toggle();});
       card.addEventListener('dblclick',e=>{if(!e.target.closest('button')){e.preventDefault();viewRecord(meta.id);}});

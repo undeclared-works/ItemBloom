@@ -16,6 +16,7 @@
  async function tx(stores,mode,make){const db=await open();return new Promise((resolve,reject)=>{const t=db.transaction(stores,mode);let v;t.oncomplete=()=>resolve(v);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);v=make(t);});}
  function reqResult(request){return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});}
  const api={
+  commit:async options=>globalThis.ItemBloomDocuments.commit(await open(),options),
   list:()=>tx(['metadata'],'readonly',t=>reqResult(t.objectStore('metadata').getAll())).then(x=>x),
   async load(id){const db=await open();return await new Promise((resolve,reject)=>{const t=db.transaction(['metadata','data'],'readonly');let a,b;t.objectStore('metadata').get(id).onsuccess=e=>a=e.target.result;t.objectStore('data').get(id).onsuccess=e=>b=e.target.result;t.oncomplete=()=>resolve(a&&b?{metadata:a,snapshot:b.snapshot,baseline:globalThis.ItemBloomSaveGuard.fingerprint({metadata:a,snapshot:b.snapshot})}:null);t.onabort=()=>reject(t.error||Error('Workspace load aborted.'));t.onerror=()=>reject(t.error);});},
   async checkpoint(id){const record=await api.load(id);if(!record)return null;const token='__ib-session-checkpoint__:'+id+':'+crypto.randomUUID();await tx(['data'],'readwrite',t=>t.objectStore('data').put({id:token,metadata:record.metadata,snapshot:record.snapshot}));return token;},
