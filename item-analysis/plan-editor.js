@@ -108,7 +108,7 @@ function editor(parent,settings,compute,changed,correctKey){
    const pick=checkbox('LC '+(r.index+1)+' · '+(r.mastery==null?'No verified items':r.mastery.toFixed(2)+'% · '+r.interpretation)+' · '+r.competency,r.included,v=>update(()=>{entry(r).include=v;focus=v?key:'';}));
    container.append(pick);
    const card=panel((r.included?'Edit plan':'Why this recommendation?')+' · '+r.basis+(saved.locked?' · Locked':''),key);
-   if(r.automatic)card.append(node('p','Automatic'));
+   card.append(node('p',saved.include===undefined?(r.auto?'Automatically selected':'Optional'):'Teacher selection','subtle'));
    const why=details('Why this recommendation?');
    why.append(node('p',(r.auto?'Selected by mastery classification. ':'Manual selection available. ')+'Baseline '+(r.baseline==null?'unavailable':r.baseline.toFixed(2)+'%')+'. Reviewed evidence uses '+r.usable.length+' item(s).'));
    for(const x of r.evidence)why.append(node('p','Q'+x.number+' · '+(x.level||'Level unavailable')+' · '+x.missed+' missed'+(x.distractor?' · '+x.distractor.count+' chose '+x.distractor.option:'')+(x.pending||x.excluded?' · withheld':'')+' '+x.stem));
@@ -116,7 +116,7 @@ function editor(parent,settings,compute,changed,correctKey){
    if(!r.included)continue;
    if(r.usable.length<=2)card.append(checkbox('Limited evidence. I verified this competency with supplementary assessment.',saved.confirmLimited,v=>update(()=>entry(r).confirmLimited=v)));
    if(r.mastery>=plan.threshold)card.append(node('p','The baseline already meets the target. Review the suggested success indicator.'));
-   const mode=node('select');mode.name='target';
+   const mode=node('select');mode.name='target';mode.setAttribute('aria-label','Target Clientele for competency '+(r.index+1));
    for(const [k,label] of (plan.full?[['auto','Individual learners below the passing target'],['group','Teacher-selected group']]:[['manual','Specify target group']]).concat([['whole','Whole class']])){
     const o=node('option',label);o.value=k;mode.append(o);
    }
@@ -125,16 +125,18 @@ function editor(parent,settings,compute,changed,correctKey){
    if(r.mode==='manual'){
     card.append(field('Group description',saved.clientele,v=>update(()=>entry(r).clientele=v,false)),field('Number of learners',saved.count,v=>update(()=>entry(r).count=v?Number(v):null,false),'number'));
    }else if(plan.full){
-    const list=details('Review learners');
+    const list=details('Review learners',r.mode==='group');const selected=new Set(r.chosen.map(p=>p.id));
+    const populate=()=>{
+     if(!list.open||list.children.length>1)return;
     for(const person of plan.people){
-     const isChosen=r.chosen.some(p=>p.id===person.id);
+     const isChosen=selected.has(person.id);
      list.append(checkbox(person.label,isChosen,v=>update(()=>{
       const e=entry(r),ids=new Set(r.chosen.map(p=>p.id));if(v)ids.add(person.id);else ids.delete(person.id);e.mode='group';e.people=[...ids];focus=key;
      })));
     }
-    card.append(list);
+    };list.ontoggle=populate;populate();card.append(list);
    }
-   card.append(button(saved.locked?'Unlock fields':'Lock fields',()=>update(()=>{const e=entry(r);e.locked=!saved.locked;if(e.locked)e.values={...r.values};})));
+   card.append(button(saved.locked?'Unlock fields':'Lock fields',()=>update(()=>{const e=entry(r);e.locked=!saved.locked;if(e.locked){e.values={...r.values};e.lockedGoal=r.objective;}else{for(const k of Object.keys(e.values||{}))if(!e.origin?.[k])delete e.values[k];}})));
    if(!saved.locked){
     card.append(button('Regenerate',()=>update(()=>{const e=entry(r);for(const k of ['activity','skills','success'])if(e.origin?.[k]!=='teacher'){(e.values??={})[k]=r.defaults[k];(e.origin??={})[k]='offline';}})),
      button('Restore suggestion',()=>{if(confirm('Restore suggested skills, activity and success indicator?'))update(()=>{const e=entry(r);for(const k of ['activity','skills','success']){(e.values??={})[k]=r.defaults[k];(e.origin??={})[k]='offline';}});}));
@@ -143,8 +145,14 @@ function editor(parent,settings,compute,changed,correctKey){
     const f=field(label+' · '+(saved.origin?.[k]||'offline'),r.values[k],v=>update(()=>{const e=entry(r);(e.values??={})[k]=v;(e.origin??={})[k]='teacher';},false),k==='date'?'date':['activity','skills','success'].includes(k)?'area':'text');
     f.lastChild.name=k;f.lastChild.disabled=!!saved.locked;card.append(f);
    }
-   card.append(field('Post-check result (%) · optional',saved.post,v=>update(()=>entry(r).post=v,false),'number'));
-   if(saved.post!==undefined&&saved.post!=='')card.append(node('p',Number(saved.post)>=r.objective?'Target achieved':Number(saved.post)>r.mastery?'Improved, target not yet achieved':'Review further support'));
+   const result=node('p');
+   function outcome(v){
+    result.textContent=!v?'':Number(v)<0||Number(v)>100?'Enter a percentage from 0 to 100.':Number(v)>=r.objective?'Target achieved':Number(v)>r.mastery?'Improved, target not yet achieved':'Review further support';
+   }
+   const post=field('Post-check result (%) · optional',saved.post,v=>{update(()=>entry(r).post=v,false);outcome(v);},'number');
+   Object.assign(post.lastChild,{name:'post',min:'0',max:'100',step:'any'});
+   card.append(post,result);outcome(saved.post);
+   
   }
   focus='';
  }
@@ -154,7 +162,10 @@ function editor(parent,settings,compute,changed,correctKey){
   if(!issues.length)return next();
   const d=node('dialog',null,'planPopup'),body=node('div',null,'dialogbody');body.append(node('h2','Review before printing or exporting'));
   for(const issue of issues)body.append(button(issue.message,()=>{d.close();parent.open=true;show(issue);}));
-  body.append(button('Back to plan',()=>{d.close();parent.open=true;}),button('Continue with reviewed evidence',()=>{d.close();next();},'primary'));
+  body.append(button('Back to plan',()=>{d.close();parent.open=true;}));
+  if(!p.full&&issues.some(x=>['target','unique'].includes(x.field))){
+   body.append(node('p','Counts-only results require a confirmed target group and learner count before exporting this plan.'));
+  }else body.append(button('Continue with reviewed evidence',()=>{d.close();next();},'primary'));
   d.append(body);document.body.append(d);d.onclose=()=>d.remove();d.showModal();
  }
  render();return {render,review};

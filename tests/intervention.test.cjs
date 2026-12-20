@@ -4,7 +4,7 @@ function setup(counts=[1,1,1,1],individual=false){
  const key=counts.map(()=>['A']),points=counts.map(()=>1),modes=counts.map(()=>'any'),choices=counts.map(()=>4);
  const learners=Array.from({length:4},(_,i)=>({id:String(i),name:'Private learner '+i,answers:counts.map(n=>i<n?'A':'')}));
  const data={itemCount:4,examineeCount:4,invalidCells:0,blankCells:0,entryMode:individual?'full':'aggregate',filename:'Local',correctCounts:counts,learners:individual?learners:[]};
- const s={data,key,points,modes,choiceCount:4,threshold:75,linkedAssessment:{id:'tos',title:'Test',rows:[{id:'a',text:'Write Python code'},{id:'b',text:'Draw vector graphics'}]},competencyMap:[0,0,1,1]};
+ const s={data,key,points,modes,choiceCount:4,threshold:75,linkedAssessment:{id:'tos',title:'Test',total:4,rows:[{id:'a',text:'Write Python code'},{id:'b',text:'Draw vector graphics'}]},competencyMap:[0,0,1,1]};
  const a=parser[individual?'score':'scoreAggregate'](data,key,points,75,modes,choices,27,{profile:{preset:'isabela-bea'}});
  return {a,s};
 }
@@ -44,4 +44,18 @@ test('manual selections persist, no automatic enhancement, original and teacher 
  assert.equal(table.headers.length,10);assert.equal(table.headers[2],'Target Clientele');assert.equal(table.rows[0][2],'Whole class (4)');
  assert.match(reports.html(bundle),/Teacher activity/);
  for(const k of ['docx','xlsx'])assert.ok(office[k](bundle,true).length>500);
+});
+test('counts-only selections require a manually verified unique count for multiple groups',()=>{
+ const {a,s}=setup(),entries={'lc:a':{clientele:'Group A',count:2},'lc:b':{clientele:'Group B',count:2}};
+ const p=engine.build(a,s,{strategy:{entries}});
+ assert.equal(p.unique,undefined);assert.ok(p.issues.some(x=>x.field==='unique'));
+ assert.equal(engine.build(a,s,{strategy:{entries,uniqueCount:3}}).unique,3);
+});
+test('backup round trip preserves a 70% assessment, edited and locked plan and independent target',()=>{
+ const backup=require('../item-analysis/backup.js'),{s}=setup();
+ Object.assign(s.data,{format:'itembloom-normalized-responses',schemaVersion:1,provider:'Manual',warnings:[],headers:['Q1','Q2','Q3','Q4'],answerKey:s.key,points:s.points});
+ const strategy={reviews:{},entries:{'lc:a':{locked:true,values:{activity:'Review an example.'},post:'88.5'}}};
+ Object.assign(s,{threshold:70,originalKey:s.key,reportSettings:{linkSuccess:false,interventionThreshold:81.25,strategy}});
+ const restored=backup.decode(backup.exportWorkspace({metadata:{id:'a',itemCount:4,learnerCount:4},snapshot:s})).record.snapshot;
+ assert.equal(restored.threshold,70);assert.deepEqual(restored.reportSettings,s.reportSettings);
 });

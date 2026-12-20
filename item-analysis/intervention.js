@@ -14,7 +14,9 @@ function reviewItem(item,s,a){
  const sources=s.reportLearnerSections?.length?s.reportLearnerSections:[s];
  if(sources.some(x=>x.data?.keyReview?.items?.[j]?.status==='conflicting'||(x.key?.[j]?.length&&key.length&&String(x.key[j])!==String(key))))reasons.push('Conflicting answer keys');
  if(qs.length>1||q&&(q.warnings?.length||!q.stem?.trim()||/\b(not|never|except)\b.*\b(not|never|except)\b/i.test(q.stem)))reasons.push('Check question wording, numbering and extraction');
- const signature=JSON.stringify([a.examineeCount,item.correct,item.d,key,q?.stem,q?.choices,reasons]);
+ if(q?.options&&Object.keys(q.options).length&&key.some(k=>!Object.hasOwn(q.options,k)))reasons.push('Check the answer key against the available choices.');
+ const signature=JSON.stringify([a.examineeCount,item.correct,item.d,key,q?.stem,q?.options,reasons,
+  item.options?.map(o=>[o.option,o.count]),a.scope?.sections?.map(section=>section.name)]);
  const prior=s.reportSettings?.strategy?.reviews?.[item.item];
  const decision=prior?.signature===signature?prior.decision:'';
  return {number:item.item,signature,decision,reasons,stem:q?.stem||'',level:s.bloomMap?.[j],missed:a.examineeCount-item.correct,distractor,
@@ -53,11 +55,11 @@ function build(a,s,settings={},meta={}){
  const people=[],duplicates=new Set(),names=new Set();
  if(full)sources.forEach((x,i)=>{
   const group=a.scope?.sections?.[i],prefix=group?.name||x.sectionsText||'Class';
-  const below=parser.learnerCompetencyEvidence(x.data,x.key,s.points,s.modes,Array(s.data.itemCount).fill(s.choiceCount),rows,evidenceMap,s.threshold??75,true);
+  const below=parser.learnerCompetencyEvidence(x.data,x.key,s.points,s.modes,Array(s.data.itemCount).fill(s.choiceCount),rows,evidenceMap,s.threshold??75,true).map(g=>new Set(g?.members||[]));
   x.data.learners.forEach((l,k)=>{
    const name=l.name||'Learner '+(k+1),norm=name.trim().toLowerCase();
    if(names.has(norm))duplicates.add(norm);names.add(norm);
-   people.push({id:JSON.stringify([group?.id===s.workspaceId?'primary':group?.id||i,l.id??k]),name,label:prefix+' · '+name,below:below.map(g=>!!g?.members?.includes(k))});
+   people.push({id:JSON.stringify([group?.id===s.workspaceId?'primary':group?.id||i,l.id??k]),name,label:prefix+' · '+name,below:below.map(g=>g.has(k))});
   });
  });
  const union=new Set(),issues=[];
@@ -72,7 +74,7 @@ function build(a,s,settings={},meta={}){
   const chosen=people.filter(p=>mode==='whole'||picked.has(p.id));
   const count=mode==='whole'?a.examineeCount:full?chosen.length:saved.count;
   const target=mode==='whole'?'Whole class ('+count+')':full?(mode==='group'?'Selected group':'Individual learners')+' ('+count+')':saved.clientele?saved.clientele+' ('+(count??'—')+')':'Specify target learners';
-  const objective=c.mastery>=goal&&c.mastery<100?Math.min(100,Math.ceil(c.mastery+5)):goal;
+  const objective=saved.locked&&Number.isFinite(saved.lockedGoal)?saved.lockedGoal:c.mastery!=null&&c.mastery>=goal?Math.min(100,Math.ceil(c.mastery+5)):goal;
   const defaults={...suggest(c.text,usable),schedule:'',length:'2 hours',date:'',responsible:meta.teacher||'',monitor:meta.checkedBy||'',
    success:'Achieve at least '+fmt(objective)+' mastery on a comparable post-intervention assessment.'};
   const values={...defaults,...(prior?{activity:[prior.strategy,prior.activity].filter(Boolean).join('\n'),responsible:prior.responsible,schedule:prior.timeline,success:prior.success}:{}),...saved.values};
@@ -81,6 +83,7 @@ function build(a,s,settings={},meta={}){
   all.push(data);
   if(!included)continue;
   const warn=(field,message)=>issues.push({id,field,message:'LC '+(c.index+1)+' · '+message});
+  if(saved.post&&(!Number.isFinite(Number(saved.post))||Number(saved.post)<0||Number(saved.post)>100))warn('post','Enter a post-check result between 0 and 100%.');
   if(!usable.length)warn('review','No verified scored items. Review the evidence or deselect this competency.');
   if(usable.length&&usable.length<=2&&!saved.confirmLimited)warn('review','Only one or two scored items. Verify with supplementary assessment.');
   if(!Number.isInteger(count)||count<1||count>a.examineeCount||(!full&&mode!=='whole'&&!saved.clientele?.trim()))warn('target','Specify the target learners and count.');
@@ -96,9 +99,10 @@ function build(a,s,settings={},meta={}){
  const unique=whole?a.examineeCount:unknown?(selected.length===1?selected[0].count:cfg.uniqueCount):union.size;
  if(unknown&&!whole&&selected.length>1&&(!Number.isSafeInteger(unique)||unique<Math.max(...selected.map(r=>r.count||0))||unique>Math.min(a.examineeCount,selected.reduce((n,r)=>n+(r.count||0),0))))issues.push({field:'unique',message:'Verify the unduplicated learner count across competencies.'});
  if(duplicates.size&&selected.length&&!cfg.confirmDuplicates)issues.push({field:'unique',message:'Check repeated learner names before confirming the count.'});
- const why=all.some(r=>r.auto)?'The item analysis identified competencies requiring instructional support.':'The teacher selected competencies for further support after reviewing the item analysis.';
+ const context=[meta.assessment,meta.subject,meta.term,meta.schoolYear].filter(Boolean).join(' · ');
+ const why=selected.some(r=>r.auto)?'The item analysis identified competencies requiring instructional support.':'The teacher selected competencies for further support after reviewing the item analysis.';
  return {all,rows:selected,people,duplicates,issues,unique,full,threshold:goal,reviews,
- evidence:cfg.evidence||why+' The plan uses the reviewed assessment evidence.',
+ evidence:cfg.evidence||((context?context+'. ':'')+why)+' The plan uses the reviewed assessment evidence.',
  objective:cfg.objective||'To improve learners’ mastery of the selected competencies through guided practice, targeted feedback and follow-up assessment.'};
 }
 function aiPayload(plan){

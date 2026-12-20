@@ -203,7 +203,8 @@ async function loadWorkspace(id){
  setCSV(a.data,true);workspaceId=record.metadata.id;
  documentName=record.metadata.draft==='yes'?'':ItemBloomDocuments.nameOf(record.metadata);
  documentCreated=record.metadata.createdAt||record.metadata.updatedAt||'';workspaceBaseline=record.baseline;sessionCheckpointId=checkpointReady||null;sessionNewDraft=false;sessionCanDiscard=checkpointReady;sessionChanged=false;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
- state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};state.attachedSections=a.attachedSections||[];state.scopeIds=(a.scopeIds||[]).filter(id=>id===workspaceId||state.attachedSections.some(s=>s.id===id));state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText||state.linkedAssessment?.section||'';state.undo=[];state.redo=[];state.analysis=null;
+ state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};
+ if(state.reportSettings.linkSuccess===undefined&&Number.isFinite(state.reportSettings.interventionThreshold))state.reportSettings.linkSuccess=false;state.attachedSections=a.attachedSections||[];state.scopeIds=(a.scopeIds||[]).filter(id=>id===workspaceId||state.attachedSections.some(s=>s.id===id));state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText||state.linkedAssessment?.section||'';state.undo=[];state.redo=[];state.analysis=null;
  $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();renderPaperPreview();recalculate();if(state.analysis&&!sourceReview())switchView('analysis');
  }finally{loadingWorkspace=false;sessionChanged=false;publishSessionState();}
 }
@@ -1106,16 +1107,16 @@ async function openReportDialog(editingPlan=false){
  const preferences=structuredClone({...defaults,...state.reportSettings});let logo='',logoWarning='';try{logo=await resolveReportLogo(currentWorkspaceSnapshot(),preferences);}catch(e){logo=defaultLogo();logoWarning='Custom logo could not be decoded; the bundled DepEd seal is used. Review the logo in Settings.';}if(requestedGeneration!==workspaceGeneration||requestedAnalysis!==state.analysis)return;
  const generation=workspaceGeneration;
  let analysis=state.analysis,snapshot={...currentWorkspaceSnapshot(),workspaceId,reportLearnerSections:selectedSections().map(s=>s.snapshot)};
- const dialog=el('dialog',{class:'ib-report-dialog ib-formal-reports','aria-label':'Formal assessment reports'}),body=el('div',{class:'dialogbody'}),controls=el('div',{class:'ib-report-controls'}),preview=el('iframe',{title:'Printable report preview',class:'ib-report-preview'}),previewViewport=el('div',{class:'ib-report-preview-viewport',role:'region','aria-label':'Selected report pages'}),previewStage=el('div',{class:'ib-report-preview-stage'}),previewTools=el('div',{class:'ib-report-preview-tools','aria-label':'Report preview zoom controls'}),fit=el('button',{type:'button',class:'light ib-report-fit'},'Fit'),zoom=el('input',{type:'range',min:'25',max:'200',step:'1',value:'85','aria-label':'Report preview zoom'}),zoomValue=el('output',{},'85%'),status=el('p',{class:'notice',role:'status','aria-live':'polite'}),selection=el('div',{class:'ib-report-selection'}),fields=el('details'),meta=reports.metadata(analysis,snapshot,{...preferences,resolvedLogo:logo}),form={},checked={},planArea=el('div',{class:'ib-report-plan'}),planToggle=el('details'),orientation=el('select'),threshold=el('input',{type:'number',min:'0',max:'100',step:'0.1','aria-label':'Intervention planning threshold'}),enrolled=el('input',{type:'number',min:String(analysis.examineeCount),step:'1','aria-label':'Enrolled learners (optional)'}),save=el('button',{type:'button',class:'light ib-report-confirm'},'Save report settings'),print=el('button',{type:'button',class:'primary ib-report-attention'},'Print / Save as PDF'),word=el('button',{type:'button',class:'light'},'Download Word (.docx)'),excel=el('button',{type:'button',class:'light'},'Download Excel (.xlsx)'),close=el('button',{type:'button',class:'light ib-report-close'},'Close');
+ const dialog=el('dialog',{class:'ib-report-dialog ib-formal-reports','aria-label':'Formal assessment reports'}),body=el('div',{class:'dialogbody'}),controls=el('div',{class:'ib-report-controls'}),previewViewport=el('div',{class:'ib-report-preview-viewport',role:'region','aria-label':'Selected report pages'}),previewStage=el('div',{class:'ib-report-preview-stage'}),previewTools=el('div',{class:'ib-report-preview-tools','aria-label':'Report preview zoom controls'}),fit=el('button',{type:'button',class:'light ib-report-fit'},'Fit'),zoom=el('input',{type:'range',min:'25',max:'200',step:'1',value:'85','aria-label':'Report preview zoom'}),zoomValue=el('output',{},'85%'),status=el('p',{class:'notice',role:'status','aria-live':'polite'}),selection=el('div',{class:'ib-report-selection'}),fields=el('details'),meta=reports.metadata(analysis,snapshot,{...preferences,resolvedLogo:logo}),form={},checked={},planArea=el('div',{class:'ib-report-plan'}),planToggle=el('details'),orientation=el('select'),threshold=el('input',{type:'number',min:'0',max:'100',step:'0.1','aria-label':'Intervention planning threshold'}),enrolled=el('input',{type:'number',min:String(analysis.examineeCount),step:'1','aria-label':'Enrolled learners (optional)'}),save=el('button',{type:'button',class:'light ib-report-confirm'},'Save report settings'),print=el('button',{type:'button',class:'primary ib-report-attention'},'Print / Save as PDF'),word=el('button',{type:'button',class:'light'},'Download Word (.docx)'),excel=el('button',{type:'button',class:'light'},'Download Excel (.xlsx)'),close=el('button',{type:'button',class:'light ib-report-close'},'Close');
  let bundle=null,dirty=true,previewTimer=0,previewLandscape=(preferences.orientation||'landscape')==='landscape',previewPageWidth=previewLandscape?1123:794,previewPageHeight=previewLandscape?794:1123,previewDocumentHeight=previewPageHeight,previewScale=.85;
- previewStage.append(preview);previewViewport.append(previewStage);previewTools.append(fit,zoom,zoomValue);
+ let preview,previewReady=false;previewViewport.append(previewStage);previewTools.append(fit,zoom,zoomValue);
  function syncReportTheme(){try{const parentBody=window.parent.document.body,source=getComputedStyle(parentBody),tokens={'--ui-bg':'--report-bg','--ui-card':'--report-card','--ui-text':'--report-text','--ui-heading':'--report-heading','--ui-accent':'--report-accent','--ui-soft':'--report-soft','--ui-line':'--report-line','--ui-field':'--report-field','--ui-muted':'--report-muted'};dialog.dataset.theme=parentBody.dataset.theme||'campus';for(const [from,to] of Object.entries(tokens)){const value=source.getPropertyValue(from).trim();if(value)dialog.style.setProperty(to,value);}}catch{dialog.dataset.theme='campus';}}
  function setPreviewScale(value){previewScale=Math.max(.25,Math.min(2,Number(value)||.85));zoom.value=String(Math.round(previewScale*100));zoomValue.value=Math.round(previewScale*100)+'%';zoomValue.textContent=zoomValue.value;previewStage.style.width=(previewPageWidth*previewScale)+'px';previewStage.style.height=(previewDocumentHeight*previewScale)+'px';preview.style.transform='scale('+previewScale+')';}
  function fitPreview(){const width=Math.max(240,previewViewport.clientWidth-32),height=Math.max(220,previewViewport.clientHeight-32);setPreviewScale(Math.min(2,width/previewPageWidth));}
  function sizePreviewDocument(){try{const doc=preview.contentDocument;if(!doc)return;previewDocumentHeight=Math.max(previewPageHeight,doc.documentElement.scrollHeight,doc.body?.scrollHeight||0);preview.style.width=previewPageWidth+'px';preview.style.height=previewDocumentHeight+'px';previewStage.style.width=(previewPageWidth*previewScale)+'px';previewStage.style.height=(previewDocumentHeight*previewScale)+'px';}catch{}}
  const availability=reports.available(analysis,snapshot),previous=preferences;
  const label=(text,node)=>{const l=el('label',{},text);l.append(node);return l;};
- const mark=()=>{dirty=true;status.textContent='Updating the preview…';clearTimeout(previewTimer);previewTimer=setTimeout(()=>guard(regenerate),160);};
+ const mark=()=>{printPending=false;dirty=true;status.textContent='Updating the preview…';clearTimeout(previewTimer);previewTimer=setTimeout(()=>guard(regenerate),160);};
  for(const id of reports.order){const item=availability[id],tick=el('input',{type:'checkbox'}),line=el('label',{class:'ib-report-option'}),text=el('span',{},reports.titles[id]);tick.disabled=!item.available;tick.checked=item.available&&(Array.isArray(previous.selected)?previous.selected.includes(id):['performance','mastery','items','reliability','consolidated','intervention'].includes(id));tick.onchange=mark;checked[id]=tick;line.append(tick,text);if(!item.available)line.append(el('small',{class:'subtle'},item.status+': '+item.reason));selection.append(line);}
  const all=el('button',{type:'button',class:'light'},'Select all available');all.onclick=()=>{for(const tick of Object.values(checked))tick.checked=!tick.disabled;mark();};
  if(logoWarning)controls.append(el('p',{class:'notice'},logoWarning));controls.append(el('h3',{},'Choose reports'),selection,all);
@@ -1126,12 +1127,16 @@ async function openReportDialog(editingPlan=false){
  const layoutNote=el('p',{class:'subtle'});
  function updateLayoutNote(){layoutNote.textContent='Print layout: A4 '+orientation.value+' · repeat table headings: '+(previous.repeatTableHeadings===true?'on':'off')+'. Page numbers are part of the report. Leave the browser’s own “Headers and footers” off.';}
  updateLayoutNote();controls.append(layoutNote);
- let planDirty=false;
+ let planDirty=false,planRevision=0;
+ function toSave(next){
+  if(!editingPlan)return structuredClone(next);
+  return structuredClone({...state.reportSettings,strategy:next.strategy});
+ }
  planToggle.append(el('summary',{},'Edit Intervention Plan'),planArea);controls.append(planToggle);
  planToggle.hidden=!availability.intervention.available;
- const planUI=ItemBloomPlanEditor(planArea,previous,()=>reports.interventionPlan(analysis,snapshot,previous),()=>{planDirty=true;mark();},()=>{
+ const planUI=ItemBloomPlanEditor(planArea,previous,()=>reports.interventionPlan(analysis,snapshot,previous),()=>{planRevision++;planDirty=true;mark();},()=>{
   if(planDirty&&!confirm('Save plan edits in this workspace before checking the key?'))return;
-  state.reportSettings=structuredClone(settings());scheduleWorkspaceSave();planDirty=false;
+  state.reportSettings=toSave(settings());scheduleWorkspaceSave();planDirty=false;
   dialog.close();switchView('key');
  });
  if(editingPlan&&availability.intervention.available)for(const [id,tick] of Object.entries(checked))tick.checked=id==='intervention';
@@ -1146,13 +1151,28 @@ async function openReportDialog(editingPlan=false){
   if(generation!==workspaceGeneration||state.analysis!==analysis)throw Error('Analysis changed. Close this dialog and generate the reports again.');
   const next=settings();bundle=reports.build(analysis,snapshot,{...next,resolvedLogo:logo},next.selected);
   previewLandscape=next.orientation==='landscape';previewPageWidth=previewLandscape?1123:794;previewPageHeight=previewLandscape?794:1123;
-  preview.srcdoc=reports.html(bundle,{landscape:previewLandscape,preview:true});setPreviewScale(previewScale);dirty=false;
-  const count=bundle.reports.length;print.disabled=word.disabled=excel.disabled=count===0;status.textContent=count?count+' report(s) selected. The preview updates when you change a selection.':'Choose at least one available report to preview or export.';return next;
+  const markup=reports.html(bundle,{landscape:previewLandscape,preview:true});
+  if(preview?.srcdoc!==markup){
+   const frame=el('iframe',{title:'Printable report preview',class:'ib-report-preview'});
+   previewReady=false;preview=frame;
+   frame.onload=()=>{
+    if(frame!==preview||!dialog.open||!frame.contentDocument?.body)return;
+    sizePreviewDocument();bindPreviewKeys();previewReady=true;
+    if(printPending&&!dirty)printCurrent();
+   };
+   frame.srcdoc=markup;previewStage.replaceChildren(frame);
+  }
+  setPreviewScale(previewScale);dirty=false;
+  const count=bundle.reports.length;print.disabled=word.disabled=excel.disabled=count===0;status.textContent=editingPlan?(bundle.plan.issues.length?bundle.plan.issues.length+' checks before printing. Choose Print or Download to review.':'Plan preview updated.'):count?count+' report(s) selected. The preview updates when you change a selection.':'Choose at least one available report to preview or export.';return next;
  }
  function guard(fn){try{fn();}catch(e){status.textContent=e.message;}}
  function download(data,mime,extension){const blob=new Blob([data],{type:mime}),url=URL.createObjectURL(blob),link=el('a');link.href=url;link.download='ItemBloom-'+(bundle.meta.assessment||'Assessment').replace(/[^A-Za-z0-9_-]+/g,'-').slice(0,80)+'-reports.'+extension;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
  let printPending=false;
- preview.addEventListener('load',()=>{sizePreviewDocument();if(!printPending)return;printPending=false;try{preview.contentWindow.focus();preview.contentWindow.print();}catch(e){status.textContent='Print could not open: '+e.message;}});
+ function printCurrent(){
+  if(!previewReady){printPending=true;return;}
+  printPending=false;
+  try{preview.contentWindow.focus();preview.contentWindow.print();}catch(e){status.textContent='Printing unavailable. '+e.message;}
+ }
  function manualScale(value){
   setPreviewScale(value);formalScale=previewScale;
  }
@@ -1170,13 +1190,13 @@ async function openReportDialog(editingPlan=false){
  zoom.oninput=()=>manualScale(Number(zoom.value)/100);fit.onclick=()=>{formalScale=null;fitPreview();};
  previewViewport.addEventListener('wheel',e=>wheel(e,false),{passive:false});
  dialog.addEventListener('keydown',e=>zoomKeys(e,()=>manualScale(1)));
- preview.addEventListener('load',()=>{
+ function bindPreviewKeys(){
   const doc=preview.contentDocument;if(!doc)return;
   doc.addEventListener('wheel',e=>wheel(e,true),{passive:false});
   doc.addEventListener('keydown',e=>zoomKeys(e,()=>manualScale(1)));
- });
- save.onclick=async()=>{try{const next=regenerate();state.reportSettings=next;scheduleWorkspaceSave();save.disabled=true;status.textContent='Saving report settings locally…';const ok=await flushWorkspace();if(dialog.open)status.textContent=ok?'Report settings and intervention draft saved in the assessment workspace.':'Save failed. Keep this workspace open and retry.';}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
- print.onclick=()=>guard(()=>{if(dirty||!bundle){printPending=true;try{regenerate();}catch(e){printPending=false;throw e;}}else{preview.contentWindow.focus();preview.contentWindow.print();}});
+ }
+ save.onclick=async()=>{try{const next=regenerate(),revision=planRevision;state.reportSettings=toSave(next);scheduleWorkspaceSave();save.disabled=true;status.textContent='Saving report settings locally…';const ok=await flushWorkspace();if(ok&&revision===planRevision)planDirty=false;if(dialog.open)status.textContent=ok?'Report settings and intervention draft saved in the assessment workspace.':'Save failed. Keep this workspace open and retry.';}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
+ print.onclick=()=>guard(()=>{if(dirty||!bundle)regenerate();printCurrent();});
  word.onclick=()=>guard(()=>{const next=regenerate();download(office.docx(bundle,next.orientation==='landscape'),'application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx');});
  excel.onclick=()=>guard(()=>{regenerate();download(office.xlsx(bundle),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx');});
  refreshOpenReport=async()=>{
@@ -1197,7 +1217,12 @@ async function openReportDialog(editingPlan=false){
  const mayClose=()=>!planDirty||confirm('Discard unsaved changes to the intervention plan?');
  dialog.addEventListener('cancel',event=>{if(!mayClose())event.preventDefault();});
  close.onclick=()=>{if(mayClose())dialog.close();};dialog.addEventListener('close',()=>{refreshOpenReport=null;if(state.view==='analysis'&&state.analysis)void paintReport();clearTimeout(previewTimer);printPending=false;dialog.remove();},{once:true});
- const toolbar=el('div',{class:'ib-report-toolbar'});toolbar.append(save,print,word,excel,close);const title=el('div',{class:'ib-report-title'});title.append(el('h2',{},'Formal reports'),el('p',{class:'subtle'},'Select reports to preview the pages as they will print. Only supported statistics appear in final documents.'));const previewHeading=el('div',{class:'ib-report-preview-heading'});previewHeading.append(el('strong',{},'Preview'),previewTools);body.append(title,controls,toolbar,status,previewHeading,previewViewport);dialog.append(body);document.body.append(dialog);syncReportTheme();let themeObserver=null;try{themeObserver=new MutationObserver(syncReportTheme);themeObserver.observe(window.parent.document.body,{attributes:true,attributeFilter:['data-theme']});}catch{}planToggle.open=editingPlan;dialog.showModal();if(editingPlan)planToggle.scrollIntoView();guard(regenerate);requestAnimationFrame(()=>formalScale==null?fitPreview():setPreviewScale(formalScale));dialog.addEventListener('close',()=>themeObserver?.disconnect(),{once:true});
+ const toolbar=el('div',{class:'ib-report-toolbar'});toolbar.append(save,print,word,excel,close);const title=el('div',{class:'ib-report-title'});title.append(el('h2',{},'Formal reports'),el('p',{class:'subtle'},'Select reports to preview the pages as they will print. Only supported statistics appear in final documents.'));const previewHeading=el('div',{class:'ib-report-preview-heading'});previewHeading.append(el('strong',{},'Preview'),previewTools);body.append(title,controls,toolbar,status,previewHeading,previewViewport);if(editingPlan){
+  dialog.classList.add('planMode');save.textContent='Save Plan';
+  title.firstChild.textContent='Intervention Plan';title.lastChild.textContent='Select competencies and review the proposed activities.';
+  controls.replaceChildren(planToggle);planToggle.classList.add("activePlan");
+ }
+ dialog.append(body);document.body.append(dialog);syncReportTheme();let themeObserver=null;try{themeObserver=new MutationObserver(syncReportTheme);themeObserver.observe(window.parent.document.body,{attributes:true,attributeFilter:['data-theme']});}catch{}planToggle.open=editingPlan;dialog.showModal();guard(regenerate);requestAnimationFrame(()=>formalScale==null?fitPreview():setPreviewScale(formalScale));dialog.addEventListener('close',()=>themeObserver?.disconnect(),{once:true});
 }
 async function openAnalysisSettings(){
  const globalMode=!state.data,generation=workspaceGeneration,globalDefaults=await initialReportDefaults();if(generation!==workspaceGeneration)return;
