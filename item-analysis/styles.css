@@ -240,3 +240,17 @@ tbody tr:hover td,tbody tr:hover td.name,tbody tr:hover td.number,#itemTable tbo
 #documentStatus{margin-right:auto;font-size:13px}
 #saveDocument{background:#137445;color:white}
 @media print{#analysisFileBar{display:none!important}}
+
+/* Report workspace */
+.workTools,#liveBar{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:9px 0}
+.workTools button{padding:8px 12px;font-size:13px}
+.workTools [hidden],#analysisDetails[hidden],.gridfooter[hidden],#livePaper[hidden]{display:none!important}
+#tab-import,#manualCorrectStart{background:#ceec71!important;border-color:#abce52!important;color:#23440b!important}
+#snapshotButton{background:#ffba58;color:#482606;border-color:#ec9d31}
+#profileButton,#editPlan{background:#e8e3ff;color:#492991;border-color:#c3b9ee}
+#liveBar{justify-content:space-between;font-size:13px;overflow-wrap:anywhere}
+#livePaper{display:block;width:100%;height:clamp(350px,60vh,850px);background:#eef2f7;border:1px solid var(--border);border-radius:10px;margin:8px 0 14px}
+#analysisView>.inline-top{margin-bottom:8px}
+.tabs .tab{white-space:normal}
+#snapshotPicker{max-width:min(94vw,560px)}
+#snapshotPicker select{width:100%;margin:14px 0}
