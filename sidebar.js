@@ -3,6 +3,24 @@
  const $=id=>document.getElementById(id),body=document.body;
  const make=(tag,cls,label)=>{const n=document.createElement(tag);n.className=cls;if(label)n.textContent=label;return n};
  function button(label,fn){const b=make('button','deskBtn',label);b.type='button';b.onclick=fn;return b}
+ // Local HTML frames can have separate opaque origins even in the same folder.
+ const local=location.protocol==='file:'||location.origin==='null';
+ const send=(target,action,value)=>target?.postMessage({type:'IB_DESK',action,value},local?'*':location.origin);
+ const childFrame=()=>$('analysisWorkspace')?.querySelector('iframe');
+ const host=()=>{
+  if(window===parent)return window.ItemBloomBar;
+  if(!local){try{return parent.ItemBloomBar}catch{}}
+  return {
+   sync:()=>send(parent,'visible',window.ItemBloomPanel?.visible()),
+   theme:value=>send(parent,'theme',value),
+   key(e){
+    if(e.key==='F11'||e.key==='Escape'&&body.classList.contains('deskFocus')){
+     e.preventDefault();send(parent,'focusKey',e.key);
+    }
+   },
+   set title(value){send(parent,'title',value)}
+  };
+ };
  const narrow=matchMedia('(max-width: 800px)');
  const read=id=>{try{return JSON.parse(localStorage.getItem('ib.view20.'+id))||{}}catch{return {}}};
  const write=(id,data)=>{if(id)try{localStorage.setItem('ib.view20.'+id,JSON.stringify({...read(id),...data}))}catch{}};
@@ -16,11 +34,11 @@
   const show=(on,remember=false)=>{
    body.classList.toggle('deskClosed',!on);
    if(remember&&!narrow.matches)write(api.id,{closed:!on});
-   (window.ItemBloomBar||parent.ItemBloomBar)?.sync();
+   host()?.sync();
   };
   const api={id:null,visible,show,load(id){
    api.id=id;const prefs=read(id);
-   (window.ItemBloomBar||parent.ItemBloomBar)?.theme(prefs.theme);
+   host()?.theme(prefs.theme);
    show(!narrow.matches&&!prefs.closed);return prefs;
   },toggle(){show(!visible(),true);if(visible()&&narrow.matches)nav.querySelector('button:enabled')?.focus()}};
   narrow.addEventListener('change',()=>show(!narrow.matches&&!read(api.id).closed));
@@ -33,7 +51,14 @@
   return api;
  }
  function header(){
-  const bar=document.querySelector('.nav-top'),active=()=>$('analysisWorkspace')?.querySelector('iframe')?.contentWindow?.ItemBloomPanel||window.ItemBloomPanel;
+  let expanded=false;
+  const proxy={visible:()=>expanded,toggle:()=>send(childFrame()?.contentWindow,'toggle')};
+  const bar=document.querySelector('.nav-top'),active=()=>{
+   const frame=childFrame();
+   if(!frame)return window.ItemBloomPanel;
+   if(!local){try{return frame.contentWindow?.ItemBloomPanel||proxy}catch{}}
+   return proxy;
+  };
   const menu=button('☰',()=>active()?.toggle()),focus=button('Focus',()=>toggleFocus());
   menu.setAttribute('aria-label','Toggle workspace menu');menu.title='Show or hide sidebar';
   focus.title='Focus mode (F11) · Esc to exit';
@@ -44,7 +69,8 @@
   };
   function toggleFocus(){
    const on=body.classList.toggle('deskFocus');
-   $('analysisWorkspace')?.querySelector('iframe')?.contentDocument?.body?.classList.toggle('deskFocus',on);
+   if(active()===proxy)send(childFrame()?.contentWindow,'focus',on);
+   else childFrame()?.contentDocument?.body?.classList.toggle('deskFocus',on);
    focus.textContent=on?'Exit focus':'Focus';sync();
   }
   const key=e=>{
@@ -57,9 +83,24 @@
    body.dataset.theme=v;$('themeSelect').value=v;
   };
   $('themeSelect').addEventListener('change',()=>{
-   if(!body.matches('.home-mode:not(.analysis-mode)'))write(active()?.id,{theme:body.dataset.theme});
+   if(active()===proxy)shareTheme(true);
+   else if(!body.matches('.home-mode:not(.analysis-mode)'))write(active()?.id,{theme:body.dataset.theme});
   });
-  window.ItemBloomBar={sync,key,name,theme};
+  function shareTheme(remember=false){
+   const style=getComputedStyle(body),tokens={};
+   for(const token of ['step-strip','step-current','step-text','step-marker','ui-bg','ui-card','ui-text','ui-heading','ui-hero','ui-accent','ui-soft','ui-line','ui-field','ui-muted'])
+    tokens['--'+token]=style.getPropertyValue('--'+token);
+   send(childFrame()?.contentWindow,'appearance',{theme:body.dataset.theme,remember,tokens});
+  }
+  // The integration layer verifies the sending window and origin.
+  function receive({action,value}){
+   if(action==='visible'){expanded=value===true;sync()}
+   if(action==='title'){name.textContent=String(value||'Item Analysis').slice(0,180)}
+   if(action==='theme')theme(value);
+   if(action==='theme'||action==='connected'){shareTheme();send(childFrame()?.contentWindow,'focus',body.classList.contains('deskFocus'))}
+   if(action==='focusKey'&&(value==='F11'||value==='Escape'&&body.classList.contains('deskFocus')))toggleFocus();
+  }
+  window.ItemBloomBar={sync,key,name,theme,receive};
   document.addEventListener('keydown',key);
   new MutationObserver(()=>{
    if(body.matches('.home-mode:not(.analysis-mode)')&&body.classList.contains('deskFocus'))toggleFocus();
@@ -116,9 +157,10 @@
   snap.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();snap.click()}};
 
   const label=$('analysisDocumentName');
-  const bar=parent.ItemBloomBar;
+  const bar=host();
+  if(bar&&!bar.name)send(parent,'connected');
   if(bar){
-   const rename=()=>bar.name.textContent=label.textContent;
+   const rename=()=>{if(bar.name)bar.name.textContent=label.textContent;else bar.title=label.textContent};
    new MutationObserver(rename).observe(label,{childList:true});rename();
    document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]'))bar.key(e)});
   }else{
@@ -139,6 +181,6 @@
   const observer=new ResizeObserver(()=>reset());observer.observe($('livePaper'));
   return api;
  }
- window.ItemBloomDesk={analysis,write};
+ window.ItemBloomDesk={analysis,write,key:e=>host()?.key(e)};
  if($('tosTools'))tos();
 })();

@@ -10,6 +10,7 @@
  if(legacyPill){legacyPill.before(workspacePill);const checkLegacy=()=>{legacyPill.hidden=/^0\s+(?:local\s+)?records/i.test(legacyPill.textContent.trim());};new MutationObserver(checkLegacy).observe(legacyPill,{childList:true,characterData:true,subtree:true});checkLegacy();}
  let workspace=null,frame=null,closing=false,frameReady=false,previousFocus=null,sessionState={changed:false,newDraft:false,canDiscard:true,title:'Item Analysis'},leavePrompt=null;
  const leaveQueries=new Map();
+ let checkingHome=false;
  window.ItemBloomAnalysisUpdateState=()=>({open:!!workspace,loading:!!workspace&&!frameReady,closing,busy:!!workspace||!!document.getElementById('restoreAnalysisBackup')?.disabled});
  const STORE='itembloom-item-analysis-workspaces-v1';
  function db(name=STORE){return new Promise((resolve,reject)=>{
@@ -101,7 +102,7 @@
  };
  function mountWorkspace(){
   frameReady=false;workspace=document.createElement('section');workspace.id='analysisWorkspace';workspace.setAttribute('aria-label','Item Analysis');
-  frame=document.createElement('iframe');frame.title='Item Analysis';frame.setAttribute('allow','');workspace.append(frame);document.querySelector('main.workarea').append(workspace);document.body.classList.add('analysis-mode');
+  frame=document.createElement('iframe');frame.title='Item Analysis';frame.inert=true;frame.setAttribute('allow','');workspace.append(frame);document.querySelector('main.workarea').append(workspace);document.body.classList.add('analysis-mode');
  }
  function openWorkspace(id){open('record='+encodeURIComponent(id));}
  function open(mode='import=1'){
@@ -155,11 +156,23 @@
   const timeout=setTimeout(()=>{if(settled)return;window.removeEventListener('message',onAck);if(!workspace)return;resetHomeControl();alert('Item Analysis did not respond. Your workspace remains open; nothing was discarded.');},8000);
  }
  async function handleHomeRequest(){
-  const current=await querySessionState();if(!workspace)return;
-  if(current.loading){alert('Item Analysis is still loading. Please wait a moment, then choose Home again.');return;}
-  sessionState=current;
-  const choice=current.changed||current.needsName?await askLeave(current):'save';if(choice==='cancel'||!workspace)return;
-  await requestClose(choice==='discard'?'discard':'save');
+  if(checkingHome||closing)return;
+  const opened=workspace;
+  checkingHome=true;
+  try{
+   // A failed startup cannot have received any edits while the frame is inert.
+   for(let i=0;i<40&&!frameReady&&opened===workspace;i++)await new Promise(resolve=>setTimeout(resolve,100));
+   if(!workspace||workspace!==opened)return;
+   if(!frameReady){
+    if(confirm('Item Analysis did not finish opening. Return to Home? Your saved documents will stay in place.'))finishClose();
+    return;
+   }
+   const current=await querySessionState();if(workspace!==opened)return;
+   if(current.loading){alert('Item Analysis is still loading. Please wait a moment, then choose Home again.');return;}
+   sessionState=current;
+   const choice=current.changed||current.needsName?await askLeave(current):'save';if(choice==='cancel'||!workspace)return;
+   await requestClose(choice==='discard'?'discard':'save');
+  }finally{checkingHome=false;}
  }
  const backupStore=kind=>kind==='workspace'?STORE:'itembloom-item-analysis-v1';
  function readRestoreTarget(kind,id){return transaction(['metadata','data'],'readonly',tx=>Promise.all([
@@ -213,8 +226,9 @@
  document.getElementById('homeNav')?.addEventListener('click',event=>{if(!workspace)return;event.preventDefault();event.stopImmediatePropagation();void handleHomeRequest();},true);
  window.addEventListener('message',event=>{
   if(!workspace||event.source!==frame?.contentWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin))return;
-  if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;return;}
-  if(event.data?.type==='IB_WORKSPACE_SESSION_STATE'){if(event.data.ready===true)frameReady=true;sessionState={...sessionState,...event.data};return;}
+  if(event.data?.type==='IB_DESK'){window.ItemBloomBar?.receive(event.data);return;}
+  if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;frame.inert=false;return;}
+  if(event.data?.type==='IB_WORKSPACE_SESSION_STATE'){if(event.data.ready===true){frameReady=true;frame.inert=false;}sessionState={...sessionState,...event.data};return;}
   if(event.data?.type==='IB_WORKSPACE_LEAVE_STATE'){const resolve=leaveQueries.get(event.data.requestId);if(resolve){sessionState={...sessionState,...event.data};resolve(event.data);}return;}
   if(event.data?.type==='IB_WORKSPACE_SAVED'){void refreshWorkspaces();return;}
   if(event.data?.type==='IB_TOS_BRIDGE_REQUEST'){
