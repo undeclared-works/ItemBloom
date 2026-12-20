@@ -291,7 +291,11 @@ async function paintReport(){
   const resolvedLogo=await resolveReportLogo(snapshot,prefs).catch(()=>defaultLogo());
   if(token!==epoch||a!==state.analysis||state.view!=='analysis')return;
   const bundle=reports.build(a,snapshot,{...prefs,resolvedLogo},selected);
-  frame.srcdoc=reports.html(bundle,{landscape:prefs.orientation!=='portrait',preview:true});
+  // The parent binds accessible editing actions. The report itself cannot run scripts or load remote content.
+  const policy=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src 'self' data:">`;
+  const html=reports.html(bundle,{landscape:prefs.orientation!=='portrait',preview:true});
+  if(!html.includes('<head>'))throw Error('Missing report header.');
+  frame.srcdoc=html.replace('<head>','<head>'+policy);
   frame.hidden=false;
  }catch(err){if(token===epoch)$('liveScore').textContent='Preview unavailable. '+err.message;}
 }
@@ -347,7 +351,7 @@ $('livePaper').onload=()=>{
   node.title=label;node.tabIndex=0;node.setAttribute('aria-label',label);node.style.cursor='pointer';
   node.onmouseenter=()=>node.style.outline='2px solid #438ad0';
   node.onmouseleave=()=>node.style.outline='';
-  node.onclick=fn;node.onkeydown=e=>{if(e.key==='Enter')fn();};
+  const activate=()=>window.setTimeout(fn,0);node.addEventListener('click',activate);node.addEventListener('keydown',e=>{if(e.key==='Enter')activate();});
  }
  doc.querySelectorAll('header,.meta-six,.signatures').forEach(n=>edit(n,'Edit report settings',()=>void openAnalysisSettings()));
  doc.querySelectorAll('section tbody tr').forEach(row=>{

@@ -14,6 +14,7 @@ test('create, edit, select, pool and reopen a managed correct-count section',{ti
  await page.goto('http://127.0.0.1:'+server.address().port+'/ItemBloom/');await page.waitForFunction(()=>document.body.classList.contains('home-mode'));
  await page.locator('#uploadAnalysisCSV').click();
  const frame=page.frameLocator('iframe[title="Item Analysis"]');
+ await frame.locator('#tab-import').click();
  await frame.locator('#manualCorrectStart').click();
  await frame.locator('#manualItems').fill('3');await frame.locator('#manualExaminees').fill('2');await frame.locator('#manualLabel').fill('Section acceptance');
  await frame.locator('#manualSetupForm button[type=submit]').click();await frame.locator('#analysisSections').fill('Sapphire');await frame.locator('#analysisSections').press('Tab');
@@ -47,7 +48,7 @@ test('create, edit, select, pool and reopen a managed correct-count section',{ti
  assert.match(await frame.locator('#analysisSummary').innerText(),/83\.33%/);assert.match(await frame.locator('#statisticalDetails').innerText(),/Sapphire \(2\).*Emerald \(4\)/);
  await returnHome(page);
  const card=page.locator('#ibRows [data-key^="workspace:"] .ibName').first();await card.waitFor({state:'visible'});await card.click();
- await frame.locator('#resultsState').waitFor({state:'visible'}).catch(()=>{});
+ await frame.locator('#analysisFileBar').waitFor({state:'visible'});
  // A saved analysis view may reopen automatically; use the import tab before inspection.
  await frame.locator('#tab-import').click();assert.match(await frame.locator('#sectionPanel').innerText(),/Emerald/);
  await frame.locator('#sectionPanel').getByRole('button',{name:'Select all sections',exact:true}).click();await frame.locator('#tab-analysis').click();
