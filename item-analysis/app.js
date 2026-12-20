@@ -539,9 +539,18 @@ function renderResponseGrid(){const d=state.data;if(!d)return;
  l.answers.slice(itemStart,itemEnd).forEach((a,offset)=>{const j=itemStart+offset;const ok=parser.responseToken(a).valid;const td=el('td',{class:!ok?'invalid':!a?'blank':parser.responseToken(a).multiple?'multimark':''});if(state.manualMode==='full'){
    const select=el('select',{class:'ib-answer-select','aria-label':`Learner ${index+1}, item ${j+1}`});
    for(const val of ['',...Array.from({length:state.choiceCount},(_,n)=>String.fromCharCode(65+n))]){const option=el('option',{value:val},val||'—');select.append(option);}
-   if(a&&!([...select.options].some(opt=>opt.value===a))){select.append(el('option',{value:a},a));}
    select.append(el('option',{value:'__multi__'},'Multiple…'));
-   select.value=a;
+   // Keep focus and scroll position across edits, including custom multiple marks.
+   let custom;
+   function displayChoice(value){
+    custom?.remove();
+    if(value&&![...select.options].some(opt=>opt.value===value)){
+     custom=el('option',{value},value);
+     select.insertBefore(custom,select.lastElementChild);
+    }
+    select.value=value;
+   }
+   displayChoice(a);
    select.addEventListener('change',()=>{
     let value=select.value;
     if(value==='__multi__'){
@@ -551,10 +560,17 @@ function renderResponseGrid(){const d=state.data;if(!d)return;
      if(!parsed.valid||!parsed.value||parsed.value.length<2){alert('Select two or more valid option letters, such as AC.');select.value=l.answers[j];return;}
      value=parsed.value;
     }
+    const old=l.answers[j];
+    displayChoice(value);
+    if(old===value)return;
     l.answers[j]=value;
-    const d=state.data;d.blankCells=d.learners.reduce((sum,row)=>sum+row.answers.filter(v=>!v).length,0);
-    invalidateAnalysis();refreshReadiness();$('fieldCount').textContent=`${d.blankCells} / 0`;
-    renderResponseGrid();scheduleWorkspaceSave();
+    const prev=parser.responseToken(old),next=parser.responseToken(value);
+    d.blankCells+=Number(!value)-Number(!old);
+    d.invalidCells+=Number(!next.valid)-Number(!prev.valid);
+    d.multiMarkCells=(d.multiMarkCells||0)+Number(!!next.multiple)-Number(!!prev.multiple);
+    td.className=!next.valid?'invalid':!value?'blank':next.multiple?'multimark':'';
+    invalidateAnalysis();refreshReadiness();$('fieldCount').textContent=`${d.blankCells} / ${d.invalidCells}`;
+    scheduleWorkspaceSave();
    });td.append(select);
   }else{const btn=el('button',{type:'button',class:'answerbutton',title:`Edit ${l.name} Q${j+1}${parser.responseToken(a).multiple?' (multiple marks; currently incorrect)':''}`,'aria-label':`Edit response for ${l.name}, question ${j+1}`},a||'—');btn.addEventListener('click',()=>openIndividualEditor(l.id,j));td.appendChild(btn);}tr.appendChild(td);});tbody.appendChild(tr);
  });

@@ -139,6 +139,52 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  ok($('tosBody').querySelector('button'),'edit reopened')
  $('homeNav').click()
  await until(()=>document.body.classList.contains('home-mode'),'back home')
+ // Cross-workspace regression with a real IndexedDB save and a simulated TOS folder.
+ const contents=async()=>Promise.all([...disk.values()].map(async h=>(await h.getFile()).text()))
+ const before=JSON.stringify(await contents())
+ const frame=()=>document.querySelector('#analysisWorkspace iframe')?.contentWindow
+ const get=id=>frame()?.document.getElementById(id)
+ $('uploadAnalysisCSV').click()
+ await until(()=>get('openImport')&&!ItemBloomAnalysisUpdateState().loading,'analysis launch')
+ frame().confirm=()=>true
+ get('openImport').click()
+ get('manualCorrectStart').click()
+ fill(get('manualItems'),20)
+ fill(get('manualExaminees'),10)
+ fill(get('manualLabel'),'Integration')
+ get('manualSetupForm').querySelector('[type=submit]').click()
+ const count=j=>frame().document.querySelector('[aria-label="Number correct for question '+j+'"]')
+ await until(()=>count(20),'manual entry')
+ for(let j=1;j<=20;j++)fill(count(j),2)
+ const scored=()=>get('liveScore')?.textContent.includes('20.00%')
+ await until(scored,'automatic MPS')
+ get('snapshotButton').click()
+ const apply=()=>get('snapshotPicker')?.querySelector('.primary:enabled')
+ await until(apply,'saved TOS picker')
+ const select=get('snapshotPicker').querySelector('select')
+ select.value=orig
+ ok(select.value,'original TOS listed')
+ apply().click()
+ const linked=()=>get('snapshotLabel')?.textContent.includes('Grade 8 TOS')
+ await until(linked,'snapshot loaded')
+ const checkPlan=async()=>{
+   get('planTab').click()
+   await until(()=>get('livePaper').srcdoc.includes('Target Clientele'),'plan generated')
+ }
+ await checkPlan()
+ get('saveDocument').click()
+ const dialog=()=>frame().document.querySelector('dialog[aria-label="Name Item Analysis"]')
+ await until(dialog,'first save name')
+ const name='Integration Analysis'
+ fill(dialog().querySelector('input'),name)
+ dialog().querySelector('[type=submit]').click()
+ await until(()=>get('analysisDocumentName').textContent===name,'named analysis')
+ $('homeNav').click()
+ await until(()=>!frame()&&row(name),'saved analysis on Home')
+ row(name).querySelector('.ibName').click()
+ await until(()=>scored()&&linked(),'reopened score and snapshot')
+ await checkPlan()
+ ok(JSON.stringify(await contents())===before,'original TOS and copy byte-identical')
  });
  assert.deepEqual(errors,[]);
 });

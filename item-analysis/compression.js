@@ -28,8 +28,9 @@
   if(typeof DecompressionStream==='undefined')throw bad('Offline decompression is unavailable. Update your browser or use CSV/TXT.');
   // Bound each native decompressor input write too; a Blob's large chunks can
   // inflate substantially before JavaScript gets a chance to reject the output.
+  // Give WebKit an exact, local ArrayBuffer even for views from a different window.
   let offset=0;
-  const input=new ReadableStream({pull(controller){if(offset===bytes.length){controller.close();return;}const end=Math.min(offset+1024,bytes.length);controller.enqueue(bytes.subarray(offset,end));offset=end;}},{highWaterMark:0});
+  const input=new ReadableStream({pull(controller){if(offset===bytes.length){controller.close();return;}const end=Math.min(offset+1024,bytes.length);controller.enqueue(new Uint8Array(bytes.subarray(offset,end)).buffer);offset=end;}},{highWaterMark:0});
   try{return await collect(input.pipeThrough(new DecompressionStream(format)),b,options);}
   catch(e){if(['IMPORT_MALFORMED','IMPORT_RESOURCE_LIMIT'].includes(e.code))throw e;throw bad((options.label||'Import')+': compressed content is damaged or unsupported.');}
  }

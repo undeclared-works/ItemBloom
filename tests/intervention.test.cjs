@@ -41,7 +41,7 @@ test('manual selections persist, no automatic enhancement, original and teacher 
  const plan=engine.build(a,s,{strategy});assert.equal(plan.rows[0].values.activity,'Teacher activity');assert.ok(plan.rows[0].objective>87.5);assert.equal(plan.unique,4);
  const bundle=reports.build(a,s,{strategy},['intervention']);
  const table=bundle.reports[0].parts.at(-1).table;
- assert.equal(table.headers.length,10);assert.equal(table.headers[2],'Target Clientele');assert.equal(table.rows[0][2],'Whole class (4)');
+ assert.equal(table.headers.length,10);assert.deepEqual(table.headers.slice(1,5),['Targeted 21st Century Skills','Target Clientele','Proposed Length of Intervention','Schedule']);assert.equal(table.rows[0][3],plan.rows[0].values.length);assert.equal(table.rows[0][2],'Whole class (4)');
  assert.match(reports.html(bundle),/Teacher activity/);
  for(const k of ['docx','xlsx'])assert.ok(office[k](bundle,true).length>500);
 });

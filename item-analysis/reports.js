@@ -154,11 +154,11 @@ function build(a,snapshot,settings={},selected=order){
  }
  if(avail.intervention.available){
   meta.targetCount=plan.unique;
-  const columns=['Learning Competency / Baseline','Targeted 21st Century Skills','Target Clientele','Schedule','Proposed Length of Intervention','Strategic Plan / Activity','Person Responsible','Start Date','In-Charge of Intervention Monitoring','Success Indicator / Expected Outcome'];
+  const columns=['Learning Competency / Baseline','Targeted 21st Century Skills','Target Clientele','Proposed Length of Intervention','Schedule','Strategic Plan / Activity','Person Responsible','Start Date','In-Charge of Intervention Monitoring','Success Indicator / Expected Outcome'];
   const entries=plan.rows.map(r=>{
    const v=r.values;
    const baseline=r.mastery==null?'Evidence under review':pct(r.mastery)+' · '+r.interpretation;
-   return [r.competency+'\n'+baseline+(r.mastery!==r.baseline?'\nOriginal baseline '+pct(r.baseline):''),v.skills,r.target,v.schedule,v.length,v.activity,v.responsible,v.date,v.monitor,v.success];
+   return [r.competency+'\n'+baseline+(r.mastery!==r.baseline?'\nOriginal baseline '+pct(r.baseline):''),v.skills,r.target,v.length,v.schedule,v.activity,v.responsible,v.date,v.monitor,v.success];
   });
   const parts=entries.length?[section('Objective',null,[plan.evidence]),section('Objective of the Intervention Plan',{headers:columns,rows:entries,layout:'strategic-plan'},[plan.objective])]:[section('Intervention priorities',null,[plan.reviews.some(r=>r.pending)?'Review flagged items before selecting competencies.':plan.all.some(r=>r.auto)?'No competency selected.':'No competency requires automatic intervention. You may select a competency from the ranked list.'])];
   add(doc('intervention',parts,[],[]));

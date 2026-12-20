@@ -1,10 +1,10 @@
 /* IB-PWA-UPDATE-001: app shell offline cache, safe background update activation. */
-const CACHE = 'itembloom-tos-shell-v1-beta18-plan-20261220';
+const CACHE = 'itembloom-tos-shell-v1-beta19-readiness-20261220';
 const CORE = ['./item-analysis/intervention.js','./item-analysis/plan-editor.js','./tos.js','./tos.css','./documents.js','./home.css','./home.js','./item-analysis/statistical-profile.js','./shared-defaults.js','./csv.js','./','./index.html','./manifest.webmanifest','./item-analysis.js','./csv-extractor.worker.js','./analysis-integration.js','./pwa-update.js','./save-guard.js','./drafts.js','./item-analysis/backup.js','./item-analysis/index.html','./item-analysis/styles.css','./item-analysis/parser.js','./item-analysis/assessment.js','./item-analysis/reports.js','./item-analysis/office-export.js','./item-analysis/excel.js','./item-analysis/compression.js','./item-analysis/workspace.js','./item-analysis/app.js','./item-analysis/paper-parser.js','./assets/deped-seal.png'];
 const EXTRA = ['./assets/deped-seal.png','./assets/itembloom-logo.png',
   './assets/itembloom-background.jpg','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...new Set([...CORE,...EXTRA])].map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))));
   // Deliberately do not skipWaiting: an open assessment must not reload mid-edit.
 });
 // Ask the live client set each time; closed tabs leave no stale readiness records.
@@ -57,6 +57,7 @@ self.addEventListener('fetch', event => {
  const pathOf=path=>new URL(path,self.registration.scope).pathname;
  const file=CORE.find(path=>pathOf(path)===url.pathname);
  if(req.mode==='navigate'){
+  if(!["./","./index.html","./item-analysis/","./item-analysis/index.html"].some(path=>pathOf(path)===url.pathname))return;
   const fallback=url.pathname===pathOf('./item-analysis/index.html')||url.pathname===pathOf('./item-analysis/')?'./item-analysis/index.html':'./index.html';
   event.respondWith(caches.open(CACHE).then(cache=>cache.match(fallback)).then(hit=>hit||unavailable()));return;
  }

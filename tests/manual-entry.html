@@ -1,0 +1,38 @@
+<!doctype html><title>ItemBloom manual entry regression · synthetic data</title>
+<output>Testing…</output><iframe width="980" height="690" src="../item-analysis/index.html"></iframe>
+<script>
+const w=document.querySelector('iframe').contentWindow;
+const delay=t=>new Promise(resolve=>setTimeout(resolve,t));
+async function until(check,label){
+ for(let n=0;n<155;n++){if(check())return;await delay(40);}
+ throw Error(label);
+}
+onload=async()=>{
+ const output=document.querySelector('output'); w.onunhandledrejection=e=>console.log(e.reason);
+ try{
+ const $=id=>w.document.getElementById(id),click=id=>$(id).click();
+ const fill=(el,v)=>{el.value=v;for(const type of ['input','change'])el.dispatchEvent(new w.Event(type,{bubbles:true}));};
+ await until(()=>$('manualFullStart'),'load')
+ click('openImport');click('manualFullStart');fill($('manualItems'),50);fill($('manualExaminees'),100)
+ const start=performance.now()
+ $('manualSetupForm').querySelector('[type=submit]').click()
+ const cell=()=>$('responseGrid').querySelector('[aria-label="Learner 100, item 50"]')
+ await until(cell,'last')
+ const old=cell(),ready=performance.now()
+ old.focus()
+ fill(old,'B')
+ const end=performance.now()
+ if(cell()!==old||cell().value!=='B'||$('fieldCount').textContent!=='4999 / 0')throw Error('single edit replaced the grid or changed the wrong count');
+ w.prompt=()=> 'AC';
+ fill(old,'__multi__');
+ if(cell().value!=='AC'||!old.closest('td').classList.contains('multimark'))throw Error('multiple marks');
+ w.prompt=()=>null;
+ fill(old,'__multi__');
+ if(cell().value!=='AC')throw Error('cancel lost multiple marks');
+ fill(old,'');
+ if(!old.closest('td').classList.contains('blank')||$('fieldCount').textContent!=='5000 / 0')throw Error('blank count');
+ output.value='PASS grid '+(ready-start)+' ms, edit '+(end-ready)+' ms';
+ }catch(e){output.value='FAIL '+e.message}
+ console.log(output.value)
+}
+</script>
