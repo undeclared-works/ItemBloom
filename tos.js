@@ -143,6 +143,7 @@ function tosRemember(){
    guide.textContent='Start with Add Competency or Assessment Settings. Items update as you enter contact time.';
    $('resultSubtitle').textContent=warning||[state.grade,state.subject,state.total+' items',result?'Check cognitive demand before printing.':'Choose Item Placement when ready.'].filter(Boolean).join(' · ');
    status.textContent=result?current():state.draftMatrix?'Review required':'Pending';
+   tool(2).dataset.note=result?'':state.draftMatrix?'Review':'Pending';
    status.dataset.kind=result?'ok':state.draftMatrix?'review':'pending';
    lock.hidden=readOnly||(!result&&!state.tosLocked);
    lock.style.display=lock.hidden?'none':'';

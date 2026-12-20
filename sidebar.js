@@ -1,0 +1,144 @@
+// Workspace preferences are local UI state. Never add them to assessment snapshots.
+(() => {
+ const $=id=>document.getElementById(id),body=document.body;
+ const make=(tag,cls,label)=>{const n=document.createElement(tag);n.className=cls;if(label)n.textContent=label;return n};
+ function button(label,fn){const b=make('button','deskBtn',label);b.type='button';b.onclick=fn;return b}
+ const narrow=matchMedia('(max-width: 800px)');
+ const read=id=>{try{return JSON.parse(localStorage.getItem('ib.view20.'+id))||{}}catch{return {}}};
+ const write=(id,data)=>{if(id)try{localStorage.setItem('ib.view20.'+id,JSON.stringify({...read(id),...data}))}catch{}};
+ function group(title,...controls){
+  const g=make('div','deskGroup');g.append(make('div','deskLabel',title),...controls);return g;
+ }
+ function panel(nav){
+  const shield=button('Close menu',()=>show(false));shield.className='deskShield';body.append(shield);
+  nav.classList.add('deskNav');nav.id='deskNav';
+  const visible=()=>!body.classList.contains('deskClosed');
+  const show=(on,remember=false)=>{
+   body.classList.toggle('deskClosed',!on);
+   if(remember&&!narrow.matches)write(api.id,{closed:!on});
+   (window.ItemBloomBar||parent.ItemBloomBar)?.sync();
+  };
+  const api={id:null,visible,show,load(id){
+   api.id=id;const prefs=read(id);
+   (window.ItemBloomBar||parent.ItemBloomBar)?.theme(prefs.theme);
+   show(!narrow.matches&&!prefs.closed);return prefs;
+  },toggle(){show(!visible(),true);if(visible()&&narrow.matches)nav.querySelector('button:enabled')?.focus()}};
+  narrow.addEventListener('change',()=>show(!narrow.matches&&!read(api.id).closed));
+  nav.addEventListener('click',e=>{if(narrow.matches&&e.target.closest('button'))show(false)});
+  document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&narrow.matches&&visible())show(false);
+  });
+  window.ItemBloomPanel=api;
+  show(!narrow.matches);
+  return api;
+ }
+ function header(){
+  const bar=document.querySelector('.nav-top'),active=()=>$('analysisWorkspace')?.querySelector('iframe')?.contentWindow?.ItemBloomPanel||window.ItemBloomPanel;
+  const menu=button('☰',()=>active()?.toggle()),focus=button('Focus',()=>toggleFocus());
+  menu.setAttribute('aria-label','Toggle workspace menu');menu.title='Show or hide sidebar';
+  focus.title='Focus mode (F11) · Esc to exit';
+  const name=make('span','deskName');bar.prepend(menu);bar.firstElementChild.nextElementSibling.after(name,focus);
+  const sync=()=>{
+   const a=active();menu.setAttribute('aria-expanded',String(!!a?.visible()));
+   focus.setAttribute('aria-pressed',String(body.classList.contains('deskFocus')));
+  };
+  function toggleFocus(){
+   const on=body.classList.toggle('deskFocus');
+   $('analysisWorkspace')?.querySelector('iframe')?.contentDocument?.body?.classList.toggle('deskFocus',on);
+   focus.textContent=on?'Exit focus':'Focus';sync();
+  }
+  const key=e=>{
+   if(body.matches('.home-mode:not(.analysis-mode)')||document.querySelector('dialog[open],.help-overlay:not(.hidden)'))return;
+   if(e.key==='F11'||e.key==='Escape'&&body.classList.contains('deskFocus')){e.preventDefault();toggleFocus()}
+  };
+  const exit=button('Exit focus · Esc',toggleFocus);exit.id='deskExit';body.append(exit);
+  const theme=value=>{
+   const v=['sage','dark','campus'].includes(value)?value:draftStorage.readText('itembloom-tos-theme')||'campus';
+   body.dataset.theme=v;$('themeSelect').value=v;
+  };
+  $('themeSelect').addEventListener('change',()=>{
+   if(!body.matches('.home-mode:not(.analysis-mode)'))write(active()?.id,{theme:body.dataset.theme});
+  });
+  window.ItemBloomBar={sync,key,name,theme};
+  document.addEventListener('keydown',key);
+  new MutationObserver(()=>{
+   if(body.matches('.home-mode:not(.analysis-mode)')&&body.classList.contains('deskFocus'))toggleFocus();
+   if(body.matches('.home-mode:not(.analysis-mode)')){theme();window.ItemBloomPanel.id=null;}
+   if(!body.matches('.analysis-mode'))name.textContent=$('documentName').textContent;
+  }).observe(body,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{if(!body.matches('.analysis-mode'))name.textContent=$('documentName').textContent}).observe($('documentName'),{childList:true});
+ }
+ function tos(){
+  header();
+  const nav=document.querySelector('.stepbar'),tools=$('tosTools');
+  const api=panel(nav),zoom=document.querySelector('.zoom-controls');
+  const exportTools=group('Output',$('printPDF'),$('exportCSV'),$('openAnswerSheet'));
+  exportTools.classList.add('tosOutput');
+  const file=group('File',$('historyActions'),$('editorSave'),$('editorSaveAs'),$('nextStep'));
+  const workspace=tools.querySelector('[data-screen="4"]');
+  tools.prepend(make('div','deskLabel','Workspace'));
+  workspace.after(make('div','deskLabel','Edit assessment'));
+  tools.append($('tosLock'));
+  const scroll=make('div','deskScroll');
+  scroll.append(tools,exportTools);nav.append(scroll,file);
+  $('undoAction').append('Undo');$('redoAction').append('Redo');
+  $('fitPreview').textContent='Fit width';
+  const fit=button('Fit page',()=>{fitWhenResized=true;api.fitPage=true;fitPreviewToViewport()});
+  fit.id='fitSheet';$('fitPreview').before(fit);
+  $('fitPreview').addEventListener('click',()=>api.fitPage=false,true);
+  zoom.prepend(document.querySelector('.result-controls .help-icon'),document.querySelector('.tosState'),document.querySelector('.preview-meta-line'),$('saveIndicator'));
+  $('previewViewport').after(zoom);
+  const more=make('details','deskMore');more.append(make('summary','','More tools'),$('openAnswerSheet'),document.querySelector('.preview-zoom-meta'));
+  exportTools.append(more);
+  api.refresh=()=>{
+   const id='tos.'+state.assessmentId;
+   if(api.id!==id){
+    const prefs=api.load(id);api.fitPage=prefs.zoom==='page';fitWhenResized=typeof prefs.zoom!=='number';
+    zoomPercent=fitWhenResized?100:prefs.zoom;
+   }
+   $('tosNotes').hidden=!(state.draftNotes?.length||state.tosTeacherNotes||state.draftMatrix);
+   nav.classList.toggle('isReport',screen===4);
+  };
+  api.saveZoom=()=>write(api.id,{zoom:fitWhenResized?(api.fitPage?'page':'width'):zoomPercent});
+  if(screen>=0)api.refresh();
+ }
+ function analysis({tools,fit,fitPage,reset,details}){
+  body.classList.add('analysisDesk');
+  const nav=make('nav','');nav.setAttribute('aria-label','Workspace commands');
+  const reports=document.querySelector('.tabs'),commands=document.querySelector('.layout>.workTools');
+  body.prepend(nav);const api=panel(nav);
+  const info=$('analysisFileBar'),out=group('File & output',info,$('openReports'));
+  const scroll=make('div','deskScroll');
+  scroll.append(group('Reports',reports),group('Data & setup',commands));nav.append(scroll,out);
+  const snap=$('snapshotLabel');commands.append(snap);
+  snap.tabIndex=0;snap.setAttribute('role','button');snap.title='Show or hide snapshot details';
+  snap.onclick=()=>snap.setAttribute('aria-expanded',String(snap.classList.toggle('expanded')));
+  snap.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();snap.click()}};
+
+  const label=$('analysisDocumentName');
+  const bar=parent.ItemBloomBar;
+  if(bar){
+   const rename=()=>bar.name.textContent=label.textContent;
+   new MutationObserver(rename).observe(label,{childList:true});rename();
+   document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]'))bar.key(e)});
+  }else{
+   const toggle=button('☰ Menu',()=>api.toggle());toggle.id='standaloneMenu';body.prepend(toggle);
+  }
+  const stats=button('Item details',()=>{
+   details.open=!details.open;
+   if(details.open)details.scrollIntoView({block:'start'});
+   else document.querySelector('.layout').scrollTop=0;
+  });
+  stats.hidden=true;
+  stats.id='deskDetails';
+  commands.append(stats);
+  const fitAll=button('Fit page',fitPage);fit.textContent='Fit width';fit.before(fitAll);
+  const counter=make('span','deskCounter');counter.id='deskCounter';
+  tools.classList.add('deskStatus');tools.prepend(counter,$('liveScore'));$('livePaper').after(tools);
+
+  const observer=new ResizeObserver(()=>reset());observer.observe($('livePaper'));
+  return api;
+ }
+ window.ItemBloomDesk={analysis,write};
+ if($('tosTools'))tos();
+})();

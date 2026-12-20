@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#265d91"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><title>ItemBloom v1.0.0-beta.19-dev — TOS Builder & Item Analysis</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#265d91"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><title>ItemBloom v1.0.0-beta.20-dev — TOS Builder & Item Analysis</title><style>
 /* Answer Sheet Maker is unavailable in this pilot. */
 :root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#233b2b;background:#f5f7f4;--green:#245f43;--line:#dce7de;--muted:#5f7266}
 *{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
@@ -583,10 +583,10 @@ body[data-theme="dark"] .home-columns>.ib-v5-panel.card{background:rgba(20,38,52
 .page[data-page="4"] #resultCard>.report{resize:vertical;min-height:56px;max-height:60vh;overflow:auto}
 @media print{#printArea .signatures{break-inside:avoid!important;page-break-inside:avoid!important}#printArea .sig{break-inside:avoid!important;page-break-inside:avoid!important}}
 
-</style><link rel="stylesheet" href="./home.css"><link rel="stylesheet" href="./tos.css"></head><body>
+</style><link rel="stylesheet" href="./home.css"><link rel="stylesheet" href="./tos.css"><link rel="stylesheet" href="./sidebar.css"></head><body>
 <header class="top"><div class="wrap nav-top"><div><div class="brand">Item<em>Bloom</em></div></div><div class="header-actions"><button class="btn header-btn" id="homeNav" type="button">⌂ Home</button><button class="btn header-btn hidden" id="editorSave" type="button" title="Save (Ctrl+S)">Save</button><button class="btn header-btn hidden" id="editorSaveAs" type="button" title="Save As (Ctrl+Shift+S)">Save As</button><div class="edit-history-actions hidden" id="historyActions" aria-label="Undo and redo edits">
 <button type="button" class="history-control" id="undoAction" title="Undo last change (Ctrl+Z)" aria-label="Undo last change" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-<button type="button" class="history-control" id="redoAction" title="Redo change (Ctrl+Y)" aria-label="Redo change" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button></div><span id="modeIndicator" class="mode-indicator hidden">Read-only</span><button class="btn header-btn hidden" id="switchEdit" type="button" title="Edit this assessment">✎ Edit</button><div class="theme-anchor"><button type="button" id="themeToggle" class="theme-gear" aria-label="Settings" aria-expanded="false" aria-controls="themePopover" title="Settings">⚙</button><div class="theme-menu hidden" id="themePopover"><button class="btn secondary" id="homeAnalysisSettings" type="button" style="width:100%;margin-bottom:12px">Assessment &amp; report settings</button><label for="themeSelect">Appearance</label><select id="themeSelect" aria-label="Choose theme"><option value="campus">Campus Breeze</option><option value="sage">Sage Minimal</option><option value="dark">Midnight Studio</option></select></div></div><span class="appversion">v1.0.0-beta.19-dev · Preview</span></div></div></header>
+<button type="button" class="history-control" id="redoAction" title="Redo change (Ctrl+Y)" aria-label="Redo change" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button></div><span id="modeIndicator" class="mode-indicator hidden">Read-only</span><button class="btn header-btn hidden" id="switchEdit" type="button" title="Edit this assessment">✎ Edit</button><div class="theme-anchor"><button type="button" id="themeToggle" class="theme-gear" aria-label="Settings" aria-expanded="false" aria-controls="themePopover" title="Settings">⚙</button><div class="theme-menu hidden" id="themePopover"><button class="btn secondary" id="homeAnalysisSettings" type="button" style="width:100%;margin-bottom:12px">Assessment &amp; report settings</button><label for="themeSelect">Appearance</label><select id="themeSelect" aria-label="Choose theme"><option value="campus">Campus Breeze</option><option value="sage">Sage Minimal</option><option value="dark">Midnight Studio</option></select></div></div><span class="appversion">v1.0.0-beta.20-dev · Preview</span></div></div></header>
 <nav class="stepbar" aria-label="TOS workspace"><div class="wrap step-row" id="tosTools">
 <button class="step" data-screen="4">▤ My TOS</button>
 <button class="step" data-screen="0">Assessment Settings</button>
@@ -729,7 +729,7 @@ function updateModeUI(){
  for(const id of ['editorSave','editorSaveAs']){const b=$(id);b.classList.toggle('hidden',readOnly||screen===-1);b.disabled=readOnly||saving||placementEditEnabled;}
  for(const root of document.querySelectorAll('.page')){
   for(const node of root.querySelectorAll('button,input,select,textarea')){
-   const allowed=['fitPreview','previewZoom','printPDF','exportCSV','openPreview','openAnswerSheet'];
+   const allowed=['fitSheet','fitPreview','previewZoom','printPDF','exportCSV','openPreview','openAnswerSheet'];
    if(node.matches('[data-help]')||allowed.includes(node.id))continue;
    if(readOnly){if(!node.disabled)node.dataset.ibLocked='1';node.disabled=true;node.classList.add('readonly-lock')}
    else if(node.dataset.ibLocked==='1'){node.disabled=false;node.classList.remove('readonly-lock');delete node.dataset.ibLocked}
@@ -803,7 +803,7 @@ function restoreHistorySnapshot(snapshot){historyReplaying=true;
   if(screen===2){
    try{ensureDraft()}catch(ex){$('draftBody').replaceChildren();$('draftFoot').replaceChildren();$('draftValidation').textContent=ex.message;}
   }
-  updatePreviewAccess();updateBloomPairs();updateModeUI();window.tosRefresh?.();
+  updatePreviewAccess();updateBloomPairs();updateModeUI();window.ItemBloomPanel?.refresh();window.tosRefresh?.();
   if(!diskBound||isSavedDirty())rememberDraft();else if(currentRecoveryId)clearCurrentRecovery();
   updateSaveIndicator();
  }finally{historyReplaying=false;historyCurrent=structuredClone(state);lastHistoryField='';lastHistoryAt=0;updateHistoryControls()}
@@ -1503,7 +1503,7 @@ const STEPS=['Setup & Bloom','Competencies','Draft & AI','Output settings','TOS 
 let screen=-1;
 function goScreen(index){if(placementEditEnabled){explainPlacementLock();return false;}if(index===-1)setPlacementEdit(false);if(index===2){try{computeQuotas()}catch(ex){showMessage(ex.message,'warn');return false;}}const previousScreen=screen;screen=Math.max(-1,Math.min(4,index));if(screen===-1){result=null;source='';readOnly=false;updatePreviewAccess();$('fitStage').style.width='';$('fitStage').style.height='';$('printArea').style.transform='';}
  if(screen===2&&previousScreen!==2)resetAIAssistance();document.body.classList.toggle('home-mode',screen===-1);if(screen===2){$('draftBody').replaceChildren();$('draftFoot').replaceChildren();try{ensureDraft()}catch(ex){showMessage(ex.message,'warn')}}if(screen===4&&!result){try{if(state.draftMatrix)finalizeDraft()}catch(ex){showMessage(ex.message,'warn')}}
- document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.page)!==screen));document.querySelectorAll('[data-screen]').forEach(el=>{el.classList.toggle('active',Number(el.dataset.screen)===screen);el.setAttribute('aria-current',Number(el.dataset.screen)===screen?'step':'false')});$('backStep').disabled=screen<=0;$('nextStep').disabled=screen===0&&!setupValidation().ok;$('nextStep').textContent=screen===4?'Save and exit':`Next: ${STEPS[screen+1]}`;$('stepProgress').textContent=screen===-1?'Home':`Step ${screen+1} of 5 · ${STEPS[screen]}`;if(screen===4)requestAnimationFrame(()=>requestAnimationFrame(fitPreviewToViewport));updateModeUI();updateHistoryControls();window.tosRefresh?.();
+ document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.page)!==screen));document.querySelectorAll('[data-screen]').forEach(el=>{el.classList.toggle('active',Number(el.dataset.screen)===screen);el.setAttribute('aria-current',Number(el.dataset.screen)===screen?'step':'false')});$('backStep').disabled=screen<=0;$('nextStep').disabled=screen===0&&!setupValidation().ok;$('nextStep').textContent=screen===4?'Save and exit':`Next: ${STEPS[screen+1]}`;$('stepProgress').textContent=screen===-1?'Home':`Step ${screen+1} of 5 · ${STEPS[screen]}`;if(screen===4)requestAnimationFrame(()=>requestAnimationFrame(fitPreviewToViewport));updateModeUI();updateHistoryControls();window.ItemBloomPanel?.refresh();window.tosRefresh?.();
 }
 document.querySelectorAll('[data-screen]').forEach(el=>el.addEventListener('click',()=>goScreen(Number(el.dataset.screen))));
 $('backStep').addEventListener('click',()=>goScreen(4));
@@ -1553,8 +1553,8 @@ $('themeSelect').addEventListener('change',closeThemePopover);$('homeAnalysisSet
 // Native-sized printable page inside an independently zoomable, scrollable preview.
 let zoomPercent=100;let fitWhenResized=true;
 function previewNaturalSize(){const doc=$('printArea');const w=doc.offsetWidth||1120;return {w,h:doc.scrollHeight||800}}
-function applyPreviewZoom(value){const d=previewNaturalSize(),z=Math.max(.25,Math.min(2,Number(value)/100));zoomPercent=Math.round(z*100);$('previewZoom').value=String(zoomPercent);$('zoomValue').value=zoomPercent+'%';$('zoomValue').textContent=zoomPercent+'%';const stage=$('fitStage');stage.style.width=(d.w*z)+'px';stage.style.height=(d.h*z)+'px';$('printArea').style.transform='scale('+z+')';}
-function fitPreviewToViewport(){if(!fitWhenResized&&screen===4){applyPreviewZoom(zoomPercent);return;}if(screen!==4||$('previewViewport').clientWidth<1)return;const v=$('previewViewport'),d=previewNaturalSize();const availableW=Math.max(120,v.clientWidth-38),availableH=Math.max(100,v.clientHeight-34);const fit=Math.min(1.4,availableW/d.w);fitWhenResized=true;applyPreviewZoom(Math.max(25,Math.min(200,Math.floor(fit*100))));v.scrollTop=0;v.scrollLeft=0;}
+function applyPreviewZoom(value){const d=previewNaturalSize(),z=Math.max(.25,Math.min(2,Number(value)/100));zoomPercent=Math.round(z*100);$('previewZoom').value=String(zoomPercent);$('zoomValue').value=zoomPercent+'%';$('zoomValue').textContent=zoomPercent+'%';const stage=$('fitStage');stage.style.width=(d.w*z)+'px';stage.style.height=(d.h*z)+'px';$('printArea').style.transform='scale('+z+')';window.ItemBloomPanel?.saveZoom();}
+function fitPreviewToViewport(){if(!fitWhenResized&&screen===4){applyPreviewZoom(zoomPercent);return;}if(screen!==4||$('previewViewport').clientWidth<1)return;const v=$('previewViewport'),d=previewNaturalSize();const availableW=Math.max(120,v.clientWidth-38),availableH=Math.max(100,v.clientHeight-34);const fit=Math.min(1.4,availableW/d.w,window.ItemBloomPanel?.fitPage?availableH/d.h:Infinity);fitWhenResized=true;applyPreviewZoom(Math.max(25,Math.min(200,Math.floor(fit*100))));}
 $('fitPreview').addEventListener('click',()=>{fitWhenResized=true;fitPreviewToViewport();});
 document.addEventListener('keydown',ev=>{if(screen===4&&(ev.ctrlKey||ev.metaKey)&&ev.key==='0'){ev.preventDefault();fitWhenResized=false;applyPreviewZoom(100);}});
 // Scroll-wheel zoom affects the document only when the pointer is over its preview viewport.
@@ -1664,4 +1664,4 @@ if ('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost
  setInterval(applyPendingUpdate,5000);
 }
 
-</script><script src="./item-analysis.js"></script><script src="./item-analysis/backup.js"></script><script src="./documents.js"></script><script src="./analysis-integration.js"></script><script src="./home.js"></script></div><script src="./tos.js"></script></body></html>
+</script><script src="./item-analysis.js"></script><script src="./item-analysis/backup.js"></script><script src="./documents.js"></script><script src="./analysis-integration.js"></script><script src="./home.js"></script></div><script src="./tos.js"></script><script src="./sidebar.js"></script></body></html>

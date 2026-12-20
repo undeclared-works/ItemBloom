@@ -9,7 +9,7 @@ test('TOS report, placement integrity and document round trip',{timeout:120000},
  const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.replace(/^\/ItemBloom\/?/,'')||'index.html';const file=path.resolve(root,name);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
  const browser=await chromium.launch({headless:true,...(fs.existsSync('/usr/bin/google-chrome')?{channel:'chrome'}:{})});t.after(()=>browser.close());
- const ctx=await browser.newContext({serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const ctx=await browser.newContext({viewport:{width:1366,height:768},serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto('http://127.0.0.1:'+server.address().port+'/ItemBloom/');await page.waitForFunction(()=>document.body.classList.contains('home-mode'));
  await page.evaluate(async()=>{
 const delay=t=>new Promise(r=>setTimeout(r,t))
@@ -45,6 +45,20 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  ok(result&&result.numbers.flat(2).length===20,'forced placement')
  const matrix=JSON.stringify(state.draftMatrix)
  page(4)
+ await delay(180)
+ const rail=$('deskNav'),menu=document.querySelector('.nav-top .deskBtn'),vp=$('previewViewport')
+ const width=vp.clientWidth
+ ok(rail.contains($('editorSave'))&&rail.contains($('printPDF'))&&rail.contains($('tosAdd')),'TOS commands')
+ ok(rail.offsetWidth===230&&vp.clientHeight>=innerHeight*.85,'TOS height '+vp.clientHeight)
+ menu.click()
+ ok(vp.clientWidth>width,'TOS collapse')
+ menu.click()
+ $('fitSheet').click()
+ ok($('fitStage').offsetHeight<=vp.clientHeight,'TOS fit')
+ document.dispatchEvent(new KeyboardEvent('keydown',{key:'F11'}))
+ ok(!rail.offsetWidth&&$('deskExit').offsetWidth,'focus')
+ $('deskExit').click()
+ ok(rail.offsetWidth,'leave focus')
  $('tosLock').click()
  page(2)
  ok($('makeDraft').disabled,'locked')
@@ -172,6 +186,16 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
    await until(()=>get('livePaper').srcdoc.includes('Target Clientele'),'plan generated')
  }
  await checkPlan()
+ await delay(280)
+ const iaNav=get('deskNav'),paper=get('livePaper'),slider=frame().document.querySelector('[aria-label="Report zoom"]')
+ ok(iaNav.contains(get('openReports'))&&iaNav.contains(get('saveDocument')),'analysis commands')
+ ok(paper.clientHeight>=innerHeight*.85,'analysis height '+paper.clientHeight)
+ const paperWidth=paper.clientWidth
+ menu.click()
+ ok(paper.clientWidth>paperWidth,'analysis collapse')
+ menu.click()
+ fill(slider,82)
+ ok(slider.value==='82','analysis zoom')
  get('saveDocument').click()
  const dialog=()=>frame().document.querySelector('dialog[aria-label="Name Item Analysis"]')
  await until(dialog,'first save name')
@@ -183,6 +207,7 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  await until(()=>!frame()&&row(name),'saved analysis on Home')
  row(name).querySelector('.ibName').click()
  await until(()=>scored()&&linked(),'reopened score and snapshot')
+ await until(()=>get('livePaper').srcdoc.includes('Target Clientele')&&frame().document.querySelector('[aria-label="Report zoom"]').value==='82','reopened plan and zoom')
  await checkPlan()
  ok(JSON.stringify(await contents())===before,'original TOS and copy byte-identical')
  });

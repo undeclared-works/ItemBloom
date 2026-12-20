@@ -1,0 +1,133 @@
+@media screen {
+body{--rail:230px;--gap:var(--rail);--bar:44px;--panel:var(--ui-card,var(--surface,#fff));--edge:var(--ui-line,var(--border,#cedae0));--ink:var(--ui-heading,var(--heading,#23485b));--control:var(--ui-field,var(--field,#fff))}
+body.deskClosed,body.deskFocus{--gap:0px}
+body:is(:not(.home-mode),.analysis-mode) .top{height:var(--bar);padding:4px 0;display:flex;align-items:center;z-index:22}
+body:is(:not(.home-mode),.analysis-mode) .nav-top{width:100%;max-width:none;padding:0 12px;gap:10px;flex-wrap:nowrap}
+body:is(:not(.home-mode),.analysis-mode) .header-actions{gap:6px;flex-wrap:nowrap}
+body:is(:not(.home-mode),.analysis-mode) .brand{font-size:20px}
+body:is(:not(.home-mode),.analysis-mode) .appversion,.home-mode:not(.analysis-mode) :is(.deskName,.deskBtn),body:not(.home-mode) :is(.bottomnav,.brand-footer){display:none!important}
+.deskName{font-size:13px;opacity:.95;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;text-align:center}
+.deskBtn,.deskStatus button{border:1px solid var(--edge);color:var(--ink);background:var(--control);padding:5px 10px;border-radius:7px;cursor:pointer;font:600 12px/1.35 system-ui}
+.nav-top .deskBtn{color:inherit;background:#ffffff15;border-color:#ffffff55;height:30px}
+.nav-top .deskBtn:first-child{font-size:16px;padding:1px 8px}
+body:not(.home-mode):not(.analysis-mode) main.workarea,.analysisDesk main.layout{margin:0 0 0 var(--gap);width:calc(100% - var(--gap));max-width:none;padding:8px 12px!important;min-width:0}
+#deskNav{position:fixed;inset:var(--bar) auto 0 0;display:flex;flex-direction:column;gap:12px;padding:12px;width:var(--rail);max-width:87vw;overflow:auto;overscroll-behavior:contain;border:0;border-right:1px solid var(--edge);background:var(--panel);z-index:18;box-shadow:2px 0 12px #162f4510;color:var(--ink);box-sizing:border-box}
+.analysisDesk{--bar:0px;height:100dvh;overflow:hidden}
+.analysisDesk:has(#standaloneMenu){--bar:36px;padding-top:36px}
+#standaloneMenu{position:absolute;top:3px;left:6px}
+body:is(.deskClosed,.deskFocus) #deskNav,.deskShield,#deskNav [hidden],#deskNav .hidden,#deskNav:not(.isReport) .tosOutput,#deskNav:not(.isReport) #tosLock{display:none!important}
+#deskNav :is(.deskGroup,.step-row,.workTools,#analysisFileBar:not([hidden])),#deskNav #tosTools{display:flex;flex-flow:column nowrap;align-items:stretch;gap:5px;width:100%;max-width:none;padding:0;margin:0}
+#deskNav .tabs{display:block;position:static;background:none;border:0;padding:0;overflow:visible}
+#deskNav .deskGroup:last-child{margin-top:auto}
+.deskLabel{font:700 10px/16px system-ui;text-transform:uppercase;letter-spacing:1.1px;opacity:.76;padding-left:4px}
+#deskNav .step+.deskLabel{margin-top:8px}
+#deskNav button,#deskNav #tosTools .step{display:flex;flex:none;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;white-space:normal;text-align:left;font:550 13px/1.25 system-ui!important;border-radius:8px;padding:7px 10px;min-height:33px;height:auto;margin:0;width:100%;box-shadow:none}
+#deskNav button:not(#tosAdd,#tosNotes,#snapshotButton,#tab-import,#profileButton,#editPlan,[data-screen="2"],.active,.reviewNeeded){color:var(--ink);background:var(--control);border:1px solid var(--edge)}
+#deskNav button:disabled{opacity:.52}
+#deskNav button:enabled:hover,.deskBtn:hover{filter:brightness(.94);outline:1px solid currentColor;outline-offset:-2px}
+#deskNav button:focus-visible,.deskBtn:focus-visible{outline:3px solid #248ce4;outline-offset:1px}
+#deskNav .tabs .tab.active,#deskNav #tosTools .active{background:#17634e;color:white}
+#deskNav :is(#editorSave,#saveDocument){background:#d4efdc!important;color:#145839!important;border:1px solid #a3d6b4!important}
+#deskNav :is(#printPDF,#openReports,#layoutButton,[data-screen="0"]){background:#dceeff!important;color:#194d77!important;border:1px solid #bbd7ee!important}
+#deskNav .reviewNeeded{background:#ffe6e2!important;color:#982619!important;border:1px solid #ebaaa4!important}
+#deskNav button[data-note]:not([data-note=""]):after{content:attr(data-note);font-size:10px;white-space:nowrap;background:#fff9;padding:2px 4px;border-radius:4px;margin-left:auto}
+#deskNav #historyActions{display:flex;gap:5px}
+#deskNav #historyActions button{width:auto;flex:1;justify-content:center}
+#deskNav #historyActions svg{width:15px;height:15px;stroke:currentColor}
+#deskNav .deskMore summary,.deskBreakdown summary{padding:6px;cursor:pointer;font-size:12px}
+#deskNav :is(#snapshotLabel,#documentStatus,#analysisDocumentName,.preview-zoom-meta){font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;max-width:100%;padding:0 4px}
+#deskNav #analysisDocumentName{font-size:13px}
+#deskNav .preview-zoom-meta{display:block}
+#deskNav .preview-zoom-meta button{width:auto}
+body:not(.home-mode) .page[data-page="4"] .scroll-surface{padding:0;scrollbar-gutter:auto}
+body:not(.home-mode) #resultCard{margin:0;padding:0;border:none;background:none;box-shadow:none}
+#resultCard .preview-meta-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#resultCard #previewViewport{margin:0;min-height:0;border-radius:8px}
+#resultCard .zoom-controls,.analysisDesk .deskStatus{display:flex;align-items:center;gap:9px;flex-wrap:nowrap;flex-shrink:0;margin:0;padding:4px 0;min-height:34px;font-size:12px;color:var(--ink)}
+#resultCard .zoom-controls button,.analysisDesk .deskStatus button{font-size:12px;white-space:nowrap;min-height:26px;padding:3px 8px;margin:0}
+#saveIndicator,.deskStatus #liveScore{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#resultCard #previewZoom,.deskStatus input[type=range]{width:clamp(56px,12vw,176px);min-width:0;margin:0}
+.analysisDesk main.layout{height:calc(100dvh - var(--bar));overflow:auto}
+.analysisDesk #analysisView:not(.hide){background:none;border:none;box-shadow:none;padding:0;margin:0}
+.analysisDesk #analysisView>.inline-top,.analysisDesk #liveBar:empty,.analysisDesk[data-work-view=analysis] .privacy{display:none}
+.analysisDesk[data-work-view=analysis] main.layout{display:flex;flex-flow:column nowrap;padding-bottom:0!important}
+.analysisDesk[data-work-view=analysis] .head{margin:0 0 5px;display:flex;align-items:center;gap:12px;flex:none}
+.analysisDesk[data-work-view=analysis] .head>div{display:flex;gap:12px;align-items:baseline;min-width:0}
+.analysisDesk[data-work-view=analysis] .head h1{font-size:15px;white-space:nowrap;margin:0}
+.analysisDesk[data-work-view=analysis] .head p{font-size:12px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;margin:0}
+.analysisDesk #analysisView:not(.hide){flex:1;min-height:0;display:flex;flex-direction:column}
+.analysisDesk #livePaper{flex:1 0 auto;height:0;min-height:0;margin:0;max-height:none}
+.analysisDesk #analysisView:has(.deskBreakdown[open]) #livePaper{min-height:60dvh}
+.analysisDesk .deskBreakdown:not([open]){display:none}
+.deskBreakdown{order:5}
+body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.deskFocus .head,body.deskFocus #previewPlaceholder{display:none!important}
+@media(max-width:800px){
+ body{--gap:0px}
+ body:not(.deskClosed,.deskFocus).analysisDesk .deskShield,body:not(.home-mode,.deskClosed,.deskFocus) .deskShield{display:block!important;position:fixed;inset:var(--bar) 0 0;z-index:17;border:none;background:#112c4455;color:transparent;width:100%}
+ #deskNav{background:var(--control)!important}
+ .deskName,#saveIndicator,#resultCard .preview-meta-line,.analysisDesk[data-work-view=analysis] #pageSubtitle{display:none}
+ body:is(:not(.home-mode),.analysis-mode) .nav-top{gap:5px;padding:0 6px;justify-content:space-between}
+ .nav-top .brand{font-size:16px!important}
+ #resultCard .zoom-controls,.analysisDesk .deskStatus{justify-content:center;gap:4px}
+}
+@media(max-width:500px){.nav-top .mode-indicator,.nav-top .brand{display:none}body.home-mode:not(.analysis-mode) .nav-top .brand{display:block}}
+}
+@media print{.deskShield,.deskNav,.deskBtn,.deskName,.deskStatus{display:none!important}}
+@media screen{
+ #resultCard #previewViewport{max-height:none!important}
+ #deskNav #editorSaveAs{background:var(--control)!important;color:var(--ink)!important;border:1px solid var(--edge)!important}
+ #deskNav #tosLock,#deskNav #exportCSV{background:var(--control)!important;color:var(--ink)!important;border:1px solid var(--edge)!important}
+ #deskNav details.deskMore{border:0;padding:0;margin:0}
+ #deskNav .deskMore summary{color:var(--ink);padding:4px 8px}
+ #deskNav .deskMore:not([open]) summary:before{content:"+";margin-right:6px}
+ #deskNav .deskMore summary{list-style:none}
+ #deskNav #snapshotLabel{font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;cursor:pointer}
+ #deskNav #snapshotLabel.expanded{white-space:normal}
+ .analysisDesk .deskStatus{min-height:32px;padding:2px 0}
+ .analysisDesk #analysisView>.deskBreakdown[hidden]{display:none!important}
+ #deskExit{display:none}
+ body.deskFocus #deskExit{display:block;position:fixed;right:15px;top:5px;z-index:21;color:white;background:#1c4c64}
+ body:not(.home-mode) #previewPlaceholder{padding:3px 10px;margin:0 0 4px}
+ body:not(.home-mode) #resultCard .preview-meta-line{min-width:0}
+ body:not(.home-mode) #resultCard .preview-meta-line #resultSubtitle{display:block;text-overflow:ellipsis;overflow:hidden}
+ body:not(.home-mode) #resultCard .zoom-controls{min-height:32px;padding:2px 0}
+ body:not(.home-mode) main.workarea:has([data-page="4"]:not(.hidden)){padding-block:4px!important}
+ .analysisDesk .layout>.head{min-height:22px}
+ .analysisDesk[data-work-view=analysis] #liveBar{display:none}
+ .analysisDesk #analysisView:has(#livePaper[hidden]) .deskStatus{display:flex}
+ .analysisDesk #analysisView:has(#livePaper[hidden]) .deskStatus>:not(#liveScore){display:none}
+ .analysisDesk #livePaper[hidden]+.deskStatus #liveScore{display:block;white-space:normal}
+ .analysisDesk[data-work-view=analysis]:has(#livePaper[hidden]) #pageSubtitle{display:block;white-space:normal}
+ .analysisDesk #deskNav .step-row .tab.active{background:#17634e;color:white}
+ @media(max-width:800px){
+  .analysisDesk .deskStatus #liveScore{display:block}
+  .deskStatus .deskCounter{display:none}
+ }
+}
+@media screen {
+ #resultCard .result-controls{display:none!important}
+ #resultCard .zoom-controls .tosState{margin:0}
+ #resultCard .zoom-controls .help-icon{padding:0;width:22px;min-height:22px}
+ #resultCard .zoom-controls .preview-meta-line{flex:1;min-width:0;overflow:hidden}
+ #resultCard .zoom-controls #saveIndicator{flex:0 1 auto}
+ #resultCard .zoom-controls #resultSubtitle{font-size:11px}
+ .analysisDesk[data-work-view=analysis] main.layout{padding-top:3px!important}
+ .analysisDesk[data-work-view=analysis] .head{margin-bottom:1px}
+ .analysisDesk #deskNav :is(#editLive,#tab-key).active:not(.reviewNeeded){border-left:4px solid #378c69}
+ .analysisDesk .deskBreakdown{min-height:max-content}
+ @media(max-width:800px){#resultCard .zoom-controls .tosState{display:none}}
+}
+
+@media screen {
+ #resultCard .zoom-caption,.analysisDesk:not(:has(#standaloneMenu)) #analysisDocumentName{display:none}
+ body:not(.home-mode) #message:not(.hidden){bottom:49px}
+ #deskNav>.deskScroll{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;padding:3px;margin:-3px}
+ #deskNav>.deskGroup:last-child{flex-shrink:0;border-top:1px solid var(--edge);padding-top:8px}
+ #deskNav .deskScroll .deskGroup:last-child{margin-top:0}
+ #deskNav .deskGroup:has(#analysisFileBar[hidden]):has(#openReports[hidden]){display:none}
+ .analysisDesk #documentStatus{font-size:12px;font-weight:600}
+ #deskNav #historyActions button{min-width:0}
+ @media(max-height:570px){
+  #deskNav>.deskScroll{overflow:visible;flex:none}
+ }
+}
