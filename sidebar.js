@@ -24,6 +24,16 @@
  const narrow=matchMedia('(max-width: 800px)');
  const read=id=>{try{return JSON.parse(localStorage.getItem('ib.view20.'+id))||{}}catch{return {}}};
  const write=(id,data)=>{if(id)try{localStorage.setItem('ib.view20.'+id,JSON.stringify({...read(id),...data}))}catch{}};
+ function hints(){
+  const label=make('label','deskHint'),box=make('input','');
+  box.type='checkbox';box.id='showAreas';box.checked=!!read('appearance').hints;
+  const apply=()=>{
+   body.classList.toggle('showAreas',box.checked);
+   $('livePaper')?.contentDocument?.body?.classList.toggle('showAreas',box.checked);
+  };
+  box.onchange=()=>{write('appearance',{hints:box.checked});apply()};
+  label.append(box,'Show editable areas');apply();return label;
+ }
  function group(title,...controls){
   const g=make('div','deskGroup');g.append(make('div','deskLabel',title),...controls);return g;
  }
@@ -115,6 +125,15 @@
  }
  function tos(){
   header();
+  const slider=$('homeTransparency');
+  slider.value=read('appearance').transparency??50;
+  const applyGlass=()=>{
+    body.style.setProperty('--home-alpha',String((100-slider.valueAsNumber)/100));
+    $('glassValue').textContent=slider.value+'%';
+    slider.setAttribute('aria-valuetext',slider.value+'% transparent');
+  };
+  slider.oninput=()=>{applyGlass();write('appearance',{transparency:slider.valueAsNumber})};
+  applyGlass();
   const nav=document.querySelector('.stepbar'),tools=$('tosTools');
   const api=panel(nav),zoom=document.querySelector('.zoom-controls');
   const exportTools=group('Output',$('printPDF'),$('exportCSV'),$('openAnswerSheet'));
@@ -122,8 +141,8 @@
   const file=group('File',$('historyActions'),$('editorSave'),$('editorSaveAs'),$('nextStep'));
   const workspace=tools.querySelector('[data-screen="4"]');
   tools.prepend(make('div','deskLabel','Workspace'));
-  workspace.after($('switchEdit'),make('div','deskLabel','Edit assessment'));
-  tools.append($('tosLock'));
+  workspace.after($('switchEdit'),$('tosLock'),hints(),make('div','deskLabel','Edit assessment'));
+
   const scroll=make('div','deskScroll');
   scroll.append(tools,exportTools);nav.append(scroll,file);
   $('undoAction').append('Undo');$('redoAction').append('Redo');
@@ -154,7 +173,7 @@
   body.prepend(nav);const api=panel(nav);
   const info=$('analysisFileBar'),out=group('File & output',info,$('openReports'));
   const scroll=make('div','deskScroll');
-  scroll.append(group('Reports',reports),group('Data & setup',commands));nav.append(scroll,out);
+  scroll.append(group('Data & setup',commands),group('Reports',reports,hints()));nav.append(scroll,out);
   const snap=$('snapshotLabel');commands.append(snap);
   snap.tabIndex=0;snap.setAttribute('role','button');snap.title='Show or hide snapshot details';
   snap.onclick=()=>snap.setAttribute('aria-expanded',String(snap.classList.toggle('expanded')));

@@ -92,9 +92,9 @@ body[data-theme=dark] #ibHome .ibRecent,body[data-theme=dark] #ibStorage,body[da
 @media(max-width:760px){#ibHome .ibColumns{display:none}}
 }
 @media screen{
- #ibHome{--glass:rgb(249 253 255 / .85);gap:10px}
- body[data-theme=sage] #ibHome{--glass:rgb(247 253 243 / .85)}
- body[data-theme=dark] #ibHome{--glass:rgb(22 40 58 / .85)}
+ #ibHome{--glass:rgb(249 253 255 / var(--home-alpha,.5));gap:10px}
+ body[data-theme=sage] #ibHome{--glass:rgb(247 253 243 / var(--home-alpha,.5))}
+ body[data-theme=dark] #ibHome{--glass:rgb(22 40 58 / var(--home-alpha,.5))}
  body[data-theme] #ibHome :is(.ibModules section,.upcoming,.ibRecent,#ibStorage){
   background:var(--glass);backdrop-filter:blur(16px) saturate(130%);border:1px solid #ffffff48;
   box-shadow:inset 0 1px 0 #ffffff30,0 3px 14px #152c4317}

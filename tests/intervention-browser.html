@@ -34,10 +34,12 @@ onload=async()=>{
  fill(count(1),3);await until(()=>$('tab-analysis').disabled&&!score().includes('100.00%'),'block invalid count');
  fill(count(1),1);await until(()=>score().includes('83.33%'),'recalculated score');
  const paper=$('livePaper');
- for(const id of ['tab-analysis','planTab','summaryTab']){
-  const previous=paper.srcdoc;click(id);
-  await until(()=>!paper.hidden&&paper.srcdoc!==previous,id);
- }
+ click('tab-analysis');
+ await until(()=>!paper.hidden&&paper.srcdoc.includes('data-report="intervention"'),'combined report');
+ click('pick-intervention');
+ await until(()=>!paper.srcdoc.includes('data-report="intervention"'),'deselect plan');
+ click('selectReports');
+ await until(()=>paper.srcdoc.includes('data-report="intervention"'),'restore plan');
  await until(()=>paper.contentDocument.querySelector('header')?.title,'report ready');
  const slider=w.document.querySelector('[aria-label="Report zoom"]');
  fill(slider,100);
@@ -66,7 +68,7 @@ onload=async()=>{
  await until(()=>settings.textContent.includes('Settings saved.'),'save decimal thresholds');
  await until(()=>$('passThreshold').value==='76.25','decimal passing threshold');
  settings.close();
- click('planTab');await until(()=>!$('editPlan').hidden,'plan editing');
+ await until(()=>!$('editPlan').hidden,'plan editing');
  click('editPlan');await until(()=>w.document.querySelector('.ib-formal-reports[open] .planEditor'),'open plan');
  const panel=w.document.querySelector('.planEditor');
  if(!panel.textContent.includes('88.5% success target'))throw Error('unlinked success target');

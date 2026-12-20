@@ -34,10 +34,12 @@ onload=async()=>{
  fill(count(1),3);await until(()=>$('tab-analysis').disabled&&!score().includes('100.00%'),'block invalid count');
  fill(count(1),1);await until(()=>score().includes('83.33%'),'recalculated score');
  const paper=$('livePaper');
- for(const id of ['tab-analysis','planTab','summaryTab']){
-  const previous=paper.srcdoc;click(id);
-  await until(()=>!paper.hidden&&paper.srcdoc!==previous,id);
- }
+ click('tab-analysis');
+ await until(()=>!paper.hidden&&paper.srcdoc.includes('data-report="intervention"'),'combined report');
+ click('pick-intervention');
+ await until(()=>!paper.srcdoc.includes('data-report="intervention"'),'deselect plan');
+ click('selectReports');
+ await until(()=>paper.srcdoc.includes('data-report="intervention"'),'restore plan');
  if(!paper.srcdoc.includes('Add numbers')||paper.srcdoc.includes('Changed source'))throw Error('source change leaked');
  click('profileButton');
  const editor=w.document.querySelector('dialog[open]');

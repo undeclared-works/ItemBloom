@@ -135,3 +135,18 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
  .nav-top .brand[role=button]{cursor:pointer;border-radius:5px}
  .nav-top .brand[role=button]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 }
+
+@media screen{
+ body nav#deskNav.deskNav button:not(#editorSave,#editorSaveAs,#nextStep,#saveDocument,#saveDocumentAs){
+  background:var(--control)!important;color:var(--ink)!important;border:1px solid var(--edge)!important;box-shadow:none!important}
+ body nav#deskNav.deskNav button.active:not(:disabled,#editorSave,#editorSaveAs,#nextStep,#saveDocument,#saveDocumentAs){box-shadow:inset 4px 0 #3989df!important;font-weight:700}
+ #deskNav :is(.deskHint,.reportPick){display:flex;align-items:center;gap:7px;margin:0;padding:6px 4px;cursor:pointer;font:500 12px/1.3 system-ui;color:var(--ink);white-space:normal}
+ #deskNav :is(.deskHint,.reportPick) input{width:15px;height:15px;min-height:0;flex:none;margin:0;accent-color:#276eaf}
+ #deskNav .reportPick:has(:disabled){opacity:.65;cursor:help}
+ #deskNav .reportPick:hover{background:#489af21a}
+ #deskNav .deskHint{border-top:1px solid var(--edge);padding-top:9px}
+ #deskNav .deskScroll>.deskGroup{min-width:0;flex-shrink:0}
+ #deskNav .deskScroll{overflow-x:hidden}
+ #deskNav #finalChoices{margin-top:6px}
+ #deskNav #selectReports{margin-top:5px}
+}

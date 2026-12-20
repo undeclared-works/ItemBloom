@@ -44,7 +44,9 @@
  #printArea{user-select:none}
  #printArea .seal{ -webkit-user-drag:none }
  #printArea .deped-header{position:relative}
- #deskNav #switchEdit{background:#c9eb66!important;color:#193607!important;border:1px solid #97c937!important}
+ body.showAreas #printArea [data-tos-go]{box-shadow:inset 0 0 0 1px #2376c67a;background-color:#439bea12}
+ #deskNav.locked .deskHint{display:none}
+ #deskNav.locked .deskMore{opacity:.45}
  .draft-card>.line{flex-wrap:wrap}
  .draft-card .numbering-inline{flex:1 1 355px}
  .draft-card #numbering{padding-block:0!important;line-height:normal!important}

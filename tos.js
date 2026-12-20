@@ -16,6 +16,12 @@ function tosRemember(){
  // Bind semantic report regions after every render, including undo and read-only opens.
  const paper=$('printArea');
  function wireReport(){
+  if(readOnly){
+   paper.querySelectorAll('[data-tos-go]').forEach(node=>{
+    for(const attr of ['data-tos-go','tabindex','aria-label','title'])node.removeAttribute(attr);
+   });
+   return;
+  }
   const region=(node,action,tab=true)=>{
    const label=action==='add'?'Add competency':tool(action).textContent.trim();
    node.dataset.tosGo=action;
@@ -40,7 +46,7 @@ function tosRemember(){
   if(screen!==4||ev.target.closest('button,.tosEdit'))return;
   const zone=ev.target.closest('[data-tos-go]');if(!zone)return;
   const action=zone.dataset.tosGo;
-  if(readOnly)$('switchEdit').click();
+  
   if(readOnly||placementEditEnabled)return;
   if(action==='add')$('tosAdd').click();else tool(action).click();
  }
@@ -135,16 +141,29 @@ function tosRemember(){
    invalidate();refresh();
  }
  $('tosAdd').onclick=()=>edit();
- const lock=makeBtn('Lock placements',()=>{
-   if(readOnly||(!result&&!state.tosLocked))return;
-   if(state.tosLocked&&!confirm('Unlock item placements for editing?'))return;
-   state.tosLocked=!state.tosLocked;persist();refresh();
+ const lock=makeBtn('Lock editing',()=>{
+   if(readOnly||screen!==4||saving||saveCommandBusy)return;
+   lockedDirty=hasUnsavedChanges();
+   readOnly=true;updateModeUI();refresh();
+   $('switchEdit').focus();
  });
+ function syncLock(){
+   lock.hidden=readOnly;
+   updateHistoryControls();
+   const rail=$('deskNav');
+   if(!rail)return;
+   rail.classList.toggle('locked',readOnly);
+   for(const b of rail.querySelectorAll('button:not(#switchEdit,[data-screen="4"])')){
+     if(readOnly){if(!b.disabled)b.dataset.lockedByView='1';b.disabled=true}
+     else if(b.dataset.lockedByView){delete b.dataset.lockedByView;b.disabled=false}
+   }
+   rail.querySelector('.deskMore').inert=readOnly;
+ }
  lock.id='tosLock';$('exportCSV').before(lock);
  const status=e('span',undefined,'tosState');
  $('resultSubtitle').before(status);
  const guide=$('previewPlaceholder');
- const current=()=>state.tosLocked?'Locked':'Finalized';
+ const current=()=>readOnly?'Read-only':'Finalized';
  function refresh(focusRow){
    if(screen<0)return;
    $('tosAdd').disabled=readOnly||placementEditEnabled;
@@ -152,6 +171,7 @@ function tosRemember(){
    $('nextStep').textContent=screen===4?(readOnly?'Home':'Save and exit'):'Return to TOS';
    $('nextStep').disabled=placementEditEnabled;
    $('stepProgress').textContent=screen===4?'Table of Specifications':tool(screen)?.textContent||'';
+   syncLock();
    if(screen!==4)return;
    result=null;
    let warning='';
@@ -180,9 +200,7 @@ function tosRemember(){
    status.textContent=result?current():state.draftMatrix?'Review required':'Pending';
    tool(2).dataset.note=result?'':state.draftMatrix?'Review':'Pending';
    status.dataset.kind=result?'ok':state.draftMatrix?'review':'pending';
-   lock.hidden=readOnly||(!result&&!state.tosLocked);
-   lock.style.display=lock.hidden?'none':'';
-   lock.textContent=state.tosLocked?'Unlock placements':'Lock placements';
+   syncLock();
    $('report').classList.add('hidden');
    if(!readOnly)Array.from($('tosBody').rows).forEach((tr,i)=>{
      const buttons=e('span',undefined,'tosEdit');
@@ -197,7 +215,7 @@ function tosRemember(){
  window.tosRefresh=refresh;
  $('switchEdit').addEventListener('click',()=>refresh());
  $('manualStart').onclick=()=>{
-   if(readOnly||placementEditEnabled||state.tosLocked)return;
+   if(readOnly||!placementEditEnabled)return;
    if(state.draftMatrix&&!confirm('Replace placements with blank manual counts?'))return;
    tosRemember();
    checkpointOnEdit=false;state.draftMatrix=state.rows.map(()=>Array(6).fill(0));
@@ -207,14 +225,14 @@ function tosRemember(){
    $('draftBody').querySelector('input')?.focus();
  };
  $('restoreMatrix').onclick=()=>{
-   if(readOnly||state.tosLocked||placementEditEnabled)return;
+   if(readOnly||!placementEditEnabled)return;
    try{
      const q=computeQuotas(),{ids,...prev}=structuredClone(state.tosPrevious);
      if(JSON.stringify(ids)!==JSON.stringify(state.rows.map(r=>r.id)))throw Error('Restore the previous competency order first.');
      if(prev.draftMatrix.length!==ids.length||prev.draftMatrix.some(r=>r.length!==6||r.some(v=>!Number.isSafeInteger(v)||v<0||v>500)))throw Error('Invalid checkpoint.');
      check(prev.draftMatrix,numberCells(prev.draftMatrix,prev.numbering),q);
      if(!confirm('Restore the previous placement counts and numbering?'))return;
-     tosRemember();Object.assign(state,prev,{placementReview:null,tosRationaleStale:true});persist();renderDraftEditor();finalizeDraft();
+     setPlacementEdit(false);tosRemember();Object.assign(state,prev,{placementReview:null,tosRationaleStale:true});persist();renderDraftEditor();finalizeDraft();
    }catch(ex){showMessage('Cannot restore. '+ex.message);}
  };
  $('tosNotes').onclick=()=>{
