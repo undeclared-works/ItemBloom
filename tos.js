@@ -13,6 +13,41 @@ function tosRemember(){
 (()=>{
  'use strict';
  const tool=n=>document.querySelector('#tosTools [data-screen="'+n+'"]');
+ // Bind semantic report regions after every render, including undo and read-only opens.
+ const paper=$('printArea');
+ function wireReport(){
+  const region=(node,action,tab=true)=>{
+   const label=action==='add'?'Add competency':tool(action).textContent.trim();
+   node.dataset.tosGo=action;
+   node.title=(readOnly?'Edit · ':'')+label;
+   if(tab){node.tabIndex=0;node.setAttribute('aria-label',label)}
+  };
+  region(paper.querySelector('.tos-meta'),0);
+  region(paper.querySelector('.deped-header'),3);
+  region(paper.querySelector('.exam-title'),0);
+  region($('signatures'),3);
+  const table=paper.querySelector('table.printtable');
+  for(const row of table.rows){
+   const inHeader=row.parentElement===table.tHead;
+   let column=inHeader&&row.sectionRowIndex>0?5:0;
+   for(const cell of row.cells){
+    region(cell,column<3?'add':column<5?0:2,inHeader&&row.sectionRowIndex===0&&[0,3,5].includes(column));
+    column+=cell.colSpan;
+   }
+  }
+ }
+ function activateRegion(ev){
+  if(screen!==4||ev.target.closest('button,.tosEdit'))return;
+  const zone=ev.target.closest('[data-tos-go]');if(!zone)return;
+  const action=zone.dataset.tosGo;
+  if(readOnly)$('switchEdit').click();
+  if(readOnly||placementEditEnabled)return;
+  if(action==='add')$('tosAdd').click();else tool(action).click();
+ }
+ paper.addEventListener('click',activateRegion);
+ paper.addEventListener('keydown',ev=>{
+  if(ev.target.matches('[data-tos-go]')&&['Enter',' '].includes(ev.key)){ev.preventDefault();activateRegion(ev)}
+ });
  const empty=rows=>rows.length===1&&!rows[0].text.trim()&&!rows[0].week;
  const makeBtn=(name,action,cls='btn secondary compact')=>{
    const b=e('button',name,cls);b.type='button';b.onclick=action;return b;
@@ -156,6 +191,7 @@ function tosRemember(){
      for(const b of [pencil,trash])b.setAttribute('aria-label',b.title);
      buttons.append(pencil,trash);tr.cells[0].append(buttons);
    });
+   wireReport();
    requestAnimationFrame(()=>{fitPreviewToViewport();if(Number.isInteger(focusRow))$('tosBody').rows[focusRow]?.scrollIntoView({block:'nearest'});});
  }
  window.tosRefresh=refresh;

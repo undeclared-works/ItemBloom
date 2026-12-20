@@ -91,3 +91,30 @@ body[data-theme=dark] #ibHome .ibRecent,body[data-theme=dark] #ibStorage,body[da
 #ibHome .ibTools button,#ibHome .ibModules button{white-space:nowrap}
 @media(max-width:760px){#ibHome .ibColumns{display:none}}
 }
+@media screen{
+ #ibHome{--glass:rgb(249 253 255 / .85);gap:10px}
+ body[data-theme=sage] #ibHome{--glass:rgb(247 253 243 / .85)}
+ body[data-theme=dark] #ibHome{--glass:rgb(22 40 58 / .85)}
+ body[data-theme] #ibHome :is(.ibModules section,.upcoming,.ibRecent,#ibStorage){
+  background:var(--glass);backdrop-filter:blur(16px) saturate(130%);border:1px solid #ffffff48;
+  box-shadow:inset 0 1px 0 #ffffff30,0 3px 14px #152c4317}
+ #ibHome .ibModules{gap:8px 12px}
+ #ibHome .ibModules section,#ibHome .ibModules .upcoming{display:flex;align-items:center;padding:6px 12px;gap:10px;min-height:52px}
+ #ibHome .ibModules section{cursor:pointer}
+ #ibHome .ibModules section:hover,#ibHome .ibModules section:has([aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--ui-accent)}
+ #ibHome .ibModules section h2{font-size:clamp(15px,1.28vw,19px);margin-right:auto}
+ #ibHome .ibModules section p{display:none}
+ #ibHome .ibModules .ibArt{position:static;order:-1;transform:none;flex:none;width:42px;height:38px;z-index:auto}
+ #ibHome :is(#tosLaunch,#tiaLaunch){display:flex;gap:6px}
+ #ibHome .ibModules section button{margin:0;padding:6px 11px;font-size:13px;min-height:34px}
+ #ibHome .ibName{font:700 14px/1.35 system-ui,sans-serif!important;color:var(--ui-heading)!important}
+ #ibHome #ibStorage.needsAccess{order:-1}
+ #ibHome #ibStorage.needsAccess #resumeFolder{color:#492400!important;background:#ffc265!important}
+ #ibHome #resumeFolder:disabled{display:none}
+ @media(max-width:1050px){#ibHome .ibModules section{padding:6px 8px;gap:6px}#ibHome .ibModules section button{padding:6px 7px}}
+ @media(max-width:920px) and (min-width:761px),(max-width:440px){
+ #ibHome .ibModules section{flex-wrap:wrap}#ibHome .ibModules section h2{flex:1 1 100%}
+ #ibHome .ibModules .upcoming{font-size:12px;gap:5px}
+ #ibHome .ibName{font-size:13px!important;white-space:normal;overflow-wrap:anywhere}
+ }
+}

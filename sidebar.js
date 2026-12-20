@@ -59,6 +59,10 @@
    if(!local){try{return frame.contentWindow?.ItemBloomPanel||proxy}catch{}}
    return proxy;
   };
+  const logo=bar.querySelector('.brand');
+  logo.setAttribute('role','button');logo.tabIndex=0;logo.title='Return to Home';logo.setAttribute('aria-label','ItemBloom Home');
+  logo.onclick=()=>{if(!body.matches('.home-mode:not(.analysis-mode)'))$('homeNav').click()};
+  logo.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();logo.click()}};
   const menu=button('☰',()=>active()?.toggle()),focus=button('Focus',()=>toggleFocus());
   menu.setAttribute('aria-label','Toggle workspace menu');menu.title='Show or hide sidebar';
   focus.title='Focus mode (F11) · Esc to exit';
@@ -118,7 +122,7 @@
   const file=group('File',$('historyActions'),$('editorSave'),$('editorSaveAs'),$('nextStep'));
   const workspace=tools.querySelector('[data-screen="4"]');
   tools.prepend(make('div','deskLabel','Workspace'));
-  workspace.after(make('div','deskLabel','Edit assessment'));
+  workspace.after($('switchEdit'),make('div','deskLabel','Edit assessment'));
   tools.append($('tosLock'));
   const scroll=make('div','deskScroll');
   scroll.append(tools,exportTools);nav.append(scroll,file);

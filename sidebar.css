@@ -131,3 +131,7 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
   #deskNav>.deskScroll{overflow:visible;flex:none}
  }
 }
+@media screen{
+ .nav-top .brand[role=button]{cursor:pointer;border-radius:5px}
+ .nav-top .brand[role=button]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+}

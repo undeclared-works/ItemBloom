@@ -48,6 +48,18 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  await delay(180)
  const rail=$('deskNav'),menu=document.querySelector('.nav-top .deskBtn'),vp=$('previewViewport')
  const width=vp.clientWidth
+ for(const [selector,dest] of [
+  ['.tos-meta strong',0],['.exam-title',0],['#tosBody tr td:nth-child(4)',0],['#tosFoot td:nth-child(4)',0],
+  ['#signatures',3],['#pSchool',3],['#tosBody .placement',2],['.levels th',2]]){
+  document.querySelector('#printArea '+selector).click()
+  ok(screen===dest,'direct edit '+selector)
+  page(4)
+ }
+ document.querySelector('#tosBody .comptext').click()
+ ok(modal(),'competency from paper')
+ modal().close()
+ ok($('numbering').closest('[data-page="2"]'),'numbering in placement')
+ ok(matrix===JSON.stringify(state.draftMatrix),'no remapping from navigation')
  ok(rail.contains($('editorSave'))&&rail.contains($('printPDF'))&&rail.contains($('tosAdd')),'TOS commands')
  ok(rail.offsetWidth===230&&vp.clientHeight>=innerHeight*.85,'TOS height '+vp.clientHeight)
  menu.click()
@@ -145,13 +157,27 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  ok(state.assessmentId!==orig,'preserve copy identity')
  $('redoAction').click()
  await delay(100)
- $('homeNav').click()
+ document.querySelector('.brand').click()
  await until(()=>row('TOS Copy')&&row('Grade 8 TOS')&&document.body.classList.contains('home-mode'),'TOS copies on Home')
+ ok(Number(getComputedStyle(row('Grade 8 TOS').querySelector('.ibName')).fontWeight)>=700,'bold file names')
+ const cards=document.querySelectorAll('.ibModules section')
+ let reconnects=0
+ const readOriginal=readFolderHandle
+ readFolderHandle=async()=>({...dir,queryPermission:async()=>'prompt',requestPermission:async()=>{reconnects++;return 'granted'}})
+ folderHandle=null
+ try{await restoreFolder()}finally{readFolderHandle=readOriginal}
+ ok($('ibStorage').classList.contains('needsAccess'),'startup reconnect prompt')
+ cards[1].querySelector('h2').click()
+ await until(()=>reconnects===1&&!folderChoiceBusy&&!folderNeedsReconnect,'reconnect on module title')
+ ok(!row('Grade 8 TOS'),'analysis title filters')
+ cards[0].click()
+ ok(row('Grade 8 TOS')&&!$('ibFileMenu').open,'TOS card filters')
  await openSavedAssessment(orig,true)
  ok(screen===4&&readOnly&&result&&JSON.stringify(state.draftMatrix)===matrix&&state.tosTeacherNotes==='Teacher rationale'&&!$('tosBody').querySelector('button'),'saved report reopens')
+ ok(rail.contains($('switchEdit'))&&(innerWidth<=800||$('switchEdit').offsetWidth),'sidebar edit')
  $('switchEdit').click()
  ok($('tosBody').querySelector('button'),'edit reopened')
- $('homeNav').click()
+ document.querySelector('.brand').click()
  await until(()=>document.body.classList.contains('home-mode'),'back home')
  // Cross-workspace regression with a real IndexedDB save and a simulated TOS folder.
  const contents=async()=>Promise.all([...disk.values()].map(async h=>(await h.getFile()).text()))
@@ -190,6 +216,12 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  const iaNav=get('deskNav'),paper=get('livePaper'),slider=frame().document.querySelector('[aria-label="Report zoom"]')
  ok(iaNav.contains(get('openReports'))&&iaNav.contains(get('saveDocument')),'analysis commands')
  ok(paper.clientHeight>=innerHeight*.85,'analysis height '+paper.clientHeight)
+ for(const b of frame().document.querySelectorAll('.deskStatus button')){
+   b.click();await delay(90)
+   const rect=paper.contentDocument.querySelector('article.report').getBoundingClientRect()
+   const delta=Math.abs(rect.x+rect.width/2-paper.clientWidth/2)
+   ok(delta<=11,b.textContent+' centering '+delta)
+ }
  const paperWidth=paper.clientWidth
  menu.click()
  ok(paper.clientWidth>paperWidth,'analysis collapse')
@@ -203,7 +235,7 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  fill(dialog().querySelector('input'),name)
  dialog().querySelector('[type=submit]').click()
  await until(()=>get('analysisDocumentName').textContent===name,'named analysis')
- $('homeNav').click()
+ document.querySelector('.brand').click()
  await until(()=>!frame()&&row(name),'saved analysis on Home')
  row(name).querySelector('.ibName').click()
  await until(()=>scored()&&linked(),'reopened score and snapshot')

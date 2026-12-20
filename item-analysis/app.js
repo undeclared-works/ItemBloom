@@ -392,12 +392,15 @@ function zoomPaper(request,x=0,y=0){
  const left=(scroll.scrollLeft+x)/old,top=(scroll.scrollTop+y)/old;
  if(!doc.querySelector('article.report')||!paperView.clientWidth)return;
  if(request!=null)fitWhole=false;
+ // Center the scaled page inside its own viewport without shifting print output.
+ doc.body.style.marginInline='auto';
  const ratio=request??Math.min((paperView.clientWidth-18)/Math.max(1,doc.body.offsetWidth),
   fitWhole?(paperView.clientHeight-10)/doc.querySelector('article.report').offsetHeight:Infinity);
  const percent=Math.max(25,Math.min(200,Math.round(100*ratio)));
  liveScale=request==null?null:percent/100;
  doc.body.style.zoom=String(percent/100);liveSlider.value=String(percent);liveValue.textContent=percent+'%';
- scroll.scrollLeft=left*percent/100-x;scroll.scrollTop=top*percent/100-y;
+ scroll.scrollLeft=request==null?0:left*percent/100-x;
+ scroll.scrollTop=top*percent/100-y;
  pageNumber();
  if(workspaceId)ItemBloomDesk.write('analysis.'+workspaceId,{zoom:liveScale??(fitWhole?'page':'width'),report:reportPage});
 }

@@ -131,6 +131,29 @@
    popup('Open '+type,'Choose a saved document from the filtered list or import a file.',[
     ['Browse recent files',()=>$('ibFind').focus(),'primary'],...actions]);
  }
+ // Filter synchronously. Folder permissions are requested only from a user gesture.
+ for(const [idx,card] of [...shell.querySelectorAll('.ibModules section')].entries()){
+   const type=idx?'Item Analysis':'TOS',heading=card.querySelector('h2');
+   heading.tabIndex=0;heading.setAttribute('role','button');heading.setAttribute('aria-controls','ibRows');
+   heading.title='Show recent '+type+' documents';
+   heading.onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();heading.click()}};
+   card.onclick=ev=>{
+    if(ev.target.closest('button'))return;
+    $('ibFind').value='';choose(type);
+    if(folderChoiceBusy||folderHandle&&!folderNeedsReconnect)return;
+    if(pendingFolderHandle)$('resumeFolder').click();
+    else if(typeof window.showDirectoryPicker==='function')$('createFolder').click();
+   };
+ }
+ updateReconnectButton();
+ for(const [id,type] of [['newAssessment','TOS'],['uploadAnalysisCSV','Item Analysis']]){
+   shell.addEventListener('click',event=>{
+    if(!event.target.closest('#'+id))return;
+    $('ibFind').value='';
+    // Keep All when it already covers the new document.
+    choose(filter==='All'?'All':type);
+   },true);
+ }
  $('openTos').onclick=()=>browse('TOS');
  $('openAnalysis').onclick=()=>browse('Item Analysis');
  $('ibRefresh').onclick=()=>{
@@ -173,6 +196,7 @@
  function render(){
    updateSchool();
    let flags={};try{flags=readFlags();}catch{/* Reading files still works without preferences. */}
+   for(const [i,title] of [...shell.querySelectorAll('.ibModules section h2')].entries())title.setAttribute('aria-pressed',String(filter===(i?'Item Analysis':'TOS')));
    for(const b of $('ibFilters').children)b.setAttribute('aria-pressed',String(b.textContent===filter));
    const rows=[...source.querySelectorAll('[data-assessment-id],[data-analysis-id]')].filter(c=>c.homeMeta).map(describe);
    const list=$('ibRows'),fragment=document.createDocumentFragment();

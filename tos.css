@@ -36,3 +36,16 @@
 .tosExtra label{font-size:12px;font-weight:600;flex:1 1 135px}
 .tosExtra label:nth-child(2){flex-grow:3}
 .tosExtra input,.tosExtra select{display:block;width:100%;margin-top:4px}
+@media screen{
+ #printArea [data-tos-go]{cursor:pointer}
+ #printArea [data-tos-go]:is(:hover,:focus-visible):not(:has([data-tos-go]:hover,.tosEdit:hover)){
+  outline:2px solid #3281ce;outline-offset:-2px;background-color:#3894e91c}
+ #previewViewport.is-dragging #printArea *{cursor:grabbing!important}
+ #printArea{user-select:none}
+ #printArea .seal{ -webkit-user-drag:none }
+ #printArea .deped-header{position:relative}
+ #deskNav #switchEdit{background:#c9eb66!important;color:#193607!important;border:1px solid #97c937!important}
+ .draft-card>.line{flex-wrap:wrap}
+ .draft-card .numbering-inline{flex:1 1 355px}
+ .draft-card #numbering{padding-block:0!important;line-height:normal!important}
+}
