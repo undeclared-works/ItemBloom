@@ -122,18 +122,18 @@ function build(a,snapshot,settings={},selected=order){
  const metricRows=[];for(let i=0;i<metrics.length;i+=4)metricRows.push(metrics.slice(i,i+4).flatMap(x=>x).concat(Array(Math.max(0,4-metrics.slice(i,i+4).length)*2).fill('')));
  const performance=[section('Class statistics',{headers:['Measure','Result','Measure','Result','Measure','Result','Measure','Result'],rows:metricRows,layout:'metric-grid'})];
  if(full&&a.proficiencyCounts){
-  const profiles=globalThis.ItemBloomStatProfile;
-  const cuts=[0,...profiles.thresholds(a.profile,'proficiency')];
-  const headers=profiles.labels(a.profile,'proficiency').map((name,i)=>{
+  const band=a.learnerBand||globalThis.ItemBloomParser.learnerBands('profile',a.profile);
+  const cuts=[0,...band.cuts];
+  const headers=band.labels.slice().map((name,i)=>{
    const range=i+1<cuts.length?cuts[i]+'–<'+cuts[i+1]+'%':cuts[i]===100?'100%':cuts[i]+'–100%';
    return name+' ('+range+')';
   }).reverse();
-  const counts=profiles.labels(a.profile,'proficiency').reverse().map(k=>a.proficiencyCounts[k]);
-  performance.push(section('Learner proficiency',{headers:['Measure',...headers],rows:[
+  const counts=band.labels.slice().reverse().map(k=>a.proficiencyCounts[k]);
+  performance.push(section('Learner proficiency · '+band.title,{headers:['Measure',...headers],rows:[
    ['Learners',...counts],['Percentage',...counts.map(v=>100*v/a.examineeCount)]
   ],layout:'proficiency-distribution'}));
  }
- add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS'+(full?'; learner levels use individual scores.':'.')+' '+interpretation.proficiency,(full?'Criterion threshold is separate from proficiency. ':'')+proficiencyBasis+'.',...notesSmall]));
+ add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency (MPS) only. '+interpretation.proficiency,(full?'Learner bands use individual percentages. Passing is assessed separately. ':'')+proficiencyBasis+'.',...notesSmall]));
  if(avail.mastery.available){
   const all=rankMastery(cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index));
   add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Rank','Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.rank,c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,c.responsePercentage,c.responseProficiency,c.mastery,reportMasteryBand(c)])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'; unmapped: '+cm.unmapped+'; excluded zero-weight items: '+cm.excluded+'. Competencies without scored mapped items: '+(cm.rows.length-all.length)+'. Rank 1 = lowest observed weighted mastery; ties share rank.']),competencyDistributionSection(reportAnalysis,meta.legacyCompetencyComparison)],[masteryNote.replace(interpretation.mastery,reportMasteryLegend)],['Weighted mastery (seven BEA levels): '+reportMasteryLegend,'Response proficiency: '+interpretation.proficiency,'Response percentage counts correct responses equally; weighted mastery uses assigned points. '+proficiencyBasis+'.',...notesSmall]));

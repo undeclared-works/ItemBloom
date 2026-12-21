@@ -553,6 +553,13 @@
     const p=eligible?correct/n:null,dl=eligible&&profile.preset!==profiles.LEGACY?profiles.labels(profile,'difficulty')[profiles.thresholds(profile,'difficulty').filter(min=>percentageAtLeast(BigInt(correct),BigInt(n),min)).length]:classifyDifficulty(p,profile);
     return evaluate({item:j+1,p,d:eligible?d:null,correct:eligible?correct:0,choices,options,difficulty:dl,discrimination:classifyDiscrimination(eligible?d:null,profile),beaDiscriminationBand:eligible?profiles.beaDiBand(d):null,beaDifficultyBand:eligible?profiles.beaDifficultyBand(p):null,pointBiserial:null,...extra},n,profile);
   }
+  // Old workspaces use the original profile. New workspaces explicitly select a learner scale.
+  function learnerBands(scale='profile',profile){
+    if(scale==='gadget')return {title:'GADGET 2022',cuts:[75,80,85,90],labels:['Beginning','Developing','Approaching Proficiency','Proficient','Advanced']};
+    requireStat(scale==='bea'||scale==='profile','Unknown learner scale.');
+    const p=scale==='bea'?{preset:'deped-bea'}:profile;
+    return {title:scale==='bea'?'BEA (adapted)':'Statistical preset',cuts:profiles.thresholds(p,'proficiency'),labels:profiles.labels(p,'proficiency')};
+  }
   function score(parsed,key,points,passThreshold,modes,choiceCounts,groupPercent=27,options={}){
     const profile=profiles.normalize(options.profile),groupSizeOverride=options.groupSizeOverride??null;
     const [k,n]=population(parsed,true);
@@ -599,8 +606,9 @@
     const denom=BigInt(w.max),sumUnits=totalsUnits.reduce((s,v)=>s+BigInt(v),0n);
     const pct=totalsUnits.map(v=>ratioPercent(BigInt(v),denom));
     const passed=totalsUnits.filter(v=>percentageAtLeast(BigInt(v),denom,passThreshold)).length;
-    const proficiency=totalsUnits.map(v=>ratioBand(BigInt(v),denom,'proficiency',profile));
-    const proficiencyCounts=Object.fromEntries(profiles.labels(profile,'proficiency').reverse().map(label=>[label,0]));
+    const learnerBand=learnerBands(options.learnerScale,profile);
+    const proficiency=totalsUnits.map(v=>learnerBand.labels[learnerBand.cuts.filter(c=>percentageAtLeast(BigInt(v),denom,c)).length]);
+    const proficiencyCounts=Object.fromEntries(learnerBand.labels.slice().reverse().map(label=>[label,0]));
     proficiency.forEach(p=>proficiencyCounts[p]++);
     const active=perItem.filter(i=>i.p!==null),N=BigInt(n),binarySum=binaryTotals.reduce((s,v)=>s+BigInt(v),0n),binarySquares=binaryTotals.reduce((s,v)=>s+BigInt(v)*BigInt(v),0n);
     const varianceNumerator=N*binarySquares-binarySum*binarySum,binaryVariance=Number(varianceNumerator)/Number(N*N);
@@ -611,7 +619,7 @@
     }
     const reliability={value:kr20,interpretation:classifyReliability(kr20),negative:kr20!==null&&kr20<0,basis:'Unweighted binary scores',itemCount:active.length,variance:binaryVariance,smallSample:n<10,
       reason:kr20===null?'Requires at least two examinees, two scored items and nonzero binary-score variance.':kr20<0?'Negative reliability — investigate scoring and item relationships.':null};
-    return {total,...desc,mean:Number(sumUnits)/n/w.scale,mps:ratioPercent(sumUnits,denom*BigInt(n)),examineeCount:n,passed,below:n-passed,threshold:passThreshold,totals,pct,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,nominalGroupSize:n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0,groupSizeOverride,profile,classProficiency:ratioBand(sumUnits,denom*BigInt(n),'proficiency',profile),kr20,reliability,methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
+    return {total,...desc,mean:Number(sumUnits)/n/w.scale,mps:ratioPercent(sumUnits,denom*BigInt(n)),examineeCount:n,passed,below:n-passed,threshold:passThreshold,totals,pct,learnerBand,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,nominalGroupSize:n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0,groupSizeOverride,profile,classProficiency:ratioBand(sumUnits,denom*BigInt(n),'proficiency',profile),kr20,reliability,methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
   }
   // Counts-only path intentionally does not infer learner-level statistics.
   function scoreAggregate(parsed,key,points,threshold,modes,choiceCounts,groupPercent=27,options={}){
@@ -672,5 +680,5 @@
     }
     return groups.map(g=>g.possible?{below:g.below,examinees:n,...(includeMembers?{members:g.members}:{})}:null);
   }
-  return {csvRowKind,parseCSV,extract,extractRows,extractOfficialKeys,score,scoreAggregate,competencyMastery,learnerCompetencyEvidence,methodology,bands,profiles,classifyDifficulty,classifyDiscrimination,classifyReliability,classifyPercent,correctAnswer,questionNumber,keyToken,responseToken,MAX_BYTES};
+  return {learnerBands,csvRowKind,parseCSV,extract,extractRows,extractOfficialKeys,score,scoreAggregate,competencyMastery,learnerCompetencyEvidence,methodology,bands,profiles,classifyDifficulty,classifyDiscrimination,classifyReliability,classifyPercent,correctAnswer,questionNumber,keyToken,responseToken,MAX_BYTES};
 });

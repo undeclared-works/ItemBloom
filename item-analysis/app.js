@@ -203,7 +203,7 @@ async function loadWorkspace(id){
  setCSV(a.data,true);workspaceId=record.metadata.id;restoreView();
  documentName=record.metadata.draft==='yes'?'':ItemBloomDocuments.nameOf(record.metadata);
  documentCreated=record.metadata.createdAt||record.metadata.updatedAt||'';workspaceBaseline=record.baseline;sessionCheckpointId=checkpointReady||null;sessionNewDraft=false;sessionCanDiscard=checkpointReady;sessionChanged=false;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
- state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??75);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};
+ state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??75);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings={learnerScale:'profile',...a.reportSettings};
  if(state.reportSettings.linkSuccess===undefined&&Number.isFinite(state.reportSettings.interventionThreshold))state.reportSettings.linkSuccess=false;state.attachedSections=a.attachedSections||[];state.scopeIds=(a.scopeIds||[]).filter(id=>id===workspaceId||state.attachedSections.some(s=>s.id===id));state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText||state.linkedAssessment?.section||'';state.undo=[];state.redo=[];state.analysis=null;
  $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();renderPaperPreview();recalculate();if(state.analysis&&!sourceReview()){switchView('analysis');}
  }finally{resetChanges();loadingWorkspace=false;sessionChanged=false;publishSessionState();}
@@ -771,7 +771,8 @@ $('livePaper').onload=()=>{
     continue;
    }
    const distribution=id==='performance'&&table.matches('.proficiency-distribution,.compact-table')&&state.analysis.proficiencyCounts;
-   const levels=distribution?parser.profiles.labels(state.analysis.profile,'proficiency').reverse():[];
+   if(distribution)edit(section.querySelector('h2'),'Change learner proficiency scale',()=>openAnalysisSettings('learnerScale'));
+   const levels=distribution?state.analysis.learnerBand.labels.slice().reverse():[];
    const item=['items','reconstruction','distractors'].includes(id);
    for(const head of table.tHead?.rows[0].cells||[]){
     const col=head.cellIndex,title=head.textContent.trim();
@@ -781,7 +782,7 @@ $('livePaper').onload=()=>{
      const hover=on=>cells.forEach(c=>c.classList.toggle('hotColumn',on));
      cell.onmouseenter=()=>hover(true);cell.onmouseleave=()=>hover(false);
      if(distribution){
-      if(col===0)edit(cell,'Proficiency settings',()=>openAnalysisSettings('proficiency'));
+      if(col===0)edit(cell,'Learner proficiency settings',()=>openAnalysisSettings('learnerScale'));
       else{
        edit(cell,'View learners · '+title,()=>showProficiencyGroup(levels[col-1],title));
        if(cell!==head)cell.tabIndex=-1;
@@ -1056,7 +1057,7 @@ function renderIndividualEditor(){
 function editAnswer(learner,j){const old=learner.answers[j];const raw=prompt(`Response for ${learner.name}, Q${j+1} (A–J, T/F, or blank):`,old);if(raw===null)return;const v=parser.responseToken(raw);if(!v.valid){alert('Unrecognized answer value. Use A–J, T, F, or leave blank.');return;}if(v.value===old)return;learner.answers[j]=v.value;state.edits.push({learner:learner.id,item:j+1,from:old,to:v.value});const d=state.data;d.invalidCells=d.learners.reduce((s,l)=>s+l.answers.filter(a=>!parser.responseToken(a).valid).length,0);d.blankCells=d.learners.reduce((s,l)=>s+l.answers.filter(a=>!a).length,0);d.warnings=d.warnings.filter(w=>!w.includes('unrecognized answer cell(s)')&&!w.includes('blank learner response(s)')&&!w.includes('manual response correction'));if(d.invalidCells)d.warnings.push(`${d.invalidCells} unrecognized answer cell(s). Please correct them.`);if(d.blankCells)d.warnings.push(`${d.blankCells} blank learner response(s); scored as incorrect.`);d.warnings.push(`${state.edits.length} manual response correction(s) in this session.`);invalidateAnalysis();renderImport();scheduleWorkspaceSave();}
 
 function scoreAggregate(){
- return parser.scoreAggregate(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent,{profile:state.statisticalProfile,groupSizeOverride:state.groupSizeOverride});
+ return parser.scoreAggregate(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent,{profile:state.statisticalProfile,learnerScale:state.reportSettings.learnerScale,groupSizeOverride:state.groupSizeOverride});
 }
 function renderAggregateGrid(){const wrap=$('aggregateGrid');clear(wrap);if(!isAggregate())return;const d=state.data;
  if(isOptionCounts()){
@@ -1344,7 +1345,7 @@ async function attachSection(){
 function selectedSections(){const current=currentSection(),ids=state.scopeIds.length?state.scopeIds:[current.id];return [current,...state.attachedSections].filter(s=>ids.includes(s.id));}
 function computeScope(){
  const selected=selectedSections();if(selected.length===1&&selected[0].id===workspaceId){
-  const a=isAggregate()?scoreAggregate():parser.score(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent,{profile:state.statisticalProfile,groupSizeOverride:state.groupSizeOverride});
+  const a=isAggregate()?scoreAggregate():parser.score(state.data,state.key,state.points,state.threshold,state.modes,Array(state.data.itemCount).fill(state.choiceCount),state.groupPercent,{profile:state.statisticalProfile,learnerScale:state.reportSettings.learnerScale,groupSizeOverride:state.groupSizeOverride});
   a.scope={sections:[{id:workspaceId,name:selected[0].name,input:assessment.mode(state.data),examinees:a.examineeCount,mean:a.mean,mps:a.mps}],examinees:a.examineeCount};return a;
  }
  return assessment.evaluate(parser,currentWorkspaceSnapshot(),selected);
@@ -1361,7 +1362,7 @@ function renderPaperPreview(){const box=$('paperPreview');if(!box)return;clear(b
 let paperEditing=null;
 function editPaperQuestion(index){paperEditing=index;const q=state.paper?.questions[index];if(!q)return;$('paperEditTitle').textContent='Question '+q.number;$('paperEditNumber').value=q.number;$('paperEditStem').value=q.stem;const area=$('paperEditOptions');clear(area);for(const letter of [...new Set([...Array.from({length:state.choiceCount},(_,i)=>String.fromCharCode(65+i)),...Object.keys(q.options)])]){const label=el('label',{class:'ib-paper-label'},letter+'.'),text=el('textarea',{rows:'2','data-letter':letter});text.value=q.options[letter]||'';label.append(text);area.append(label);}if(q.duplicateOptions?.length)area.append(el('p',{},'Duplicate source options (first occurrence retained): '+q.duplicateOptions.map(o=>o.letter+'. '+o.text).join(' | ')));$('paperEditDialog').showModal();}
 function savePaperQuestion(){const q=state.paper?.questions[paperEditing];if(!q)return;const number=Number($('paperEditNumber').value);if(!Number.isInteger(number)||number<1||number>500){alert('Enter an item number from 1 to 500.');return;}if(number!==q.number&&!confirm('Map this parsed question from item '+q.number+' to item '+number+'? Answer keys and learner scores will remain unchanged.'))return;q.number=number;q.stem=$('paperEditStem').value.trim();q.options={};$('paperEditOptions').querySelectorAll('[data-letter]').forEach(text=>{if(text.value.trim())q.options[text.dataset.letter]=text.value.trim();});q.reviewed=true;$('paperEditDialog').close();renderPaperPreview();scheduleWorkspaceSave();}
-function setCSV(data,deferRender=false){clearTimeout(liveTimer);epoch++;snapshotUndo=null;invalidOptionInputs.clear();responseRowPage=0;responseItemPage=0;workspaceGeneration++;state.edits=[];state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];state.reportSettings={};state.attachedSections=[];state.scopeIds=[];state.paper=null;state.manualMode=data.entryMode==='full'?'full':null;state.sectionsText=String(data.section||'');$('analysisSections').value=state.sectionsText;state.data=data;state.key=data.answerKey.map(a=>[...a]);state.originalKey=data.answerKey.map(a=>[...a]);state.points=[...data.points];state.undo=[];state.redo=[];state.query='';state.analysis=null;const defaults=localAnalysisDefaults();state.threshold=numericDefault(defaults.threshold,0,100,75);state.groupPercent=numericDefault(defaults.groupPercent,1,50,27);state.statisticalProfile=parser.profiles.normalize(defaults.statisticalProfile);state.groupSizeOverride=null;state.reportSettings=reportDefaults();state.modes=Array(data.itemCount).fill('any');
+function setCSV(data,deferRender=false){clearTimeout(liveTimer);epoch++;snapshotUndo=null;invalidOptionInputs.clear();responseRowPage=0;responseItemPage=0;workspaceGeneration++;state.edits=[];state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];state.reportSettings={};state.attachedSections=[];state.scopeIds=[];state.paper=null;state.manualMode=data.entryMode==='full'?'full':null;state.sectionsText=String(data.section||'');$('analysisSections').value=state.sectionsText;state.data=data;state.key=data.answerKey.map(a=>[...a]);state.originalKey=data.answerKey.map(a=>[...a]);state.points=[...data.points];state.undo=[];state.redo=[];state.query='';state.analysis=null;const defaults=localAnalysisDefaults();state.threshold=numericDefault(defaults.threshold,0,100,75);state.groupPercent=numericDefault(defaults.groupPercent,1,50,27);state.statisticalProfile=parser.profiles.normalize(defaults.statisticalProfile);state.groupSizeOverride=null;state.reportSettings=reportDefaults();state.reportSettings.learnerScale??='gadget';state.modes=Array(data.itemCount).fill('any');
  const maxAnswer=minimumChoiceCount();
  state.choiceCount=Math.max(4,maxAnswer);renderChoiceCount();updateHistoryButtons();keyNotice('');
  if(state.choiceCount>4)data.warnings.push(`Detected option ${String.fromCharCode(64+state.choiceCount)}; the answer choices setting was adjusted from the default 4 to ${state.choiceCount}.`);
@@ -1639,6 +1640,16 @@ async function openAnalysisSettings(focus){
  let currentProfile=profileAPI.normalize(globalMode?defaults.statisticalProfile:state.statisticalProfile);
  for(const [value,text] of [['isabela-bea','SDO Isabela 2026 + DepEd BEA + CTT (default)'],['deped-bea','DepEd BEA + research-based CTT (historical)'],['gadget-supplied','GADGET 2022 — historical compatibility'],['legacy-v1','Legacy ItemBloom 1.0'],['custom','Custom interpretation ranges']])profileSelect.append(el('option',{value},text));
  profileSelect.value=currentProfile.preset;body.append(el('h3',{},'Statistical interpretation presets'),label('Interpretation preset',profileSelect),profileInfo,cutoffGrid);
+ const learnerSelect=el('select',{'aria-label':'Learner proficiency scale'});
+ for(const [value,name] of [['gadget','GADGET 2022 (default)'],['bea','DepEd BEA (adapted)'],['profile','Follow statistical preset']])learnerSelect.append(el('option',{value},name));
+ learnerSelect.value=old.learnerScale|| (globalMode?'gadget':'profile');
+ const learnerNote=el('p',{class:'subtle'});
+ const showScale=()=>{
+  const band=parser.learnerBands(learnerSelect.value,currentProfile);
+  learnerNote.textContent=band.labels.map((name,i)=>name+' '+(band.cuts[i-1]??0)+(i<band.cuts.length?'–<'+band.cuts[i]:'–100')+'%').join(' · ')+'. Based on individual test percentages. Class MPS and the passing threshold are separate.';
+ };
+ learnerSelect.onchange=showScale;profileSelect.addEventListener('change',showScale);
+ body.append(label('Learner proficiency scale',learnerSelect),learnerNote);showScale();
  const override=input('Adjusted number of high / low group',globalMode?'':state.groupSizeOverride??'','number',{min:'1',max:'10000',step:'1',placeholder:'Automatic'});
  const groupPreview=el('p',{class:'subtle',role:'status'});function updateGroupPreview(){if(globalMode)return;const selected=selectedSections(),n=selected.reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0),nominal=n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0;groupPreview.textContent='Selected examinees: '+n+' · nominal per tail: '+nominal+' · adjusted per tail: '+(override.value.trim()||nominal)+(selected.some(s=>assessment.mode(s.snapshot.data)!=='full')?' · Discrimination not available for mixed/aggregate data.':'');}override.addEventListener('input',updateGroupPreview);updateGroupPreview();
  if(!globalMode)body.append(label('Adjusted number per upper/lower group (optional)',override),groupPreview,el('p',{class:'subtle'},'Blank uses the nominal percentage. Manual adjustment is applied to the selected population only; it must not exceed half the examinees. The GADGET 27-to-32 adjustment rule has not been verified.'));
@@ -1697,8 +1708,16 @@ async function openAnalysisSettings(focus){
  save.onclick=saveSettings;
  async function saveSettings(){if(logoBusy||save.disabled)return false;try{
   if(generation!==workspaceGeneration)throw Error('The assessment changed. Reopen Settings.');if(globalMode&&fields.schoolYear?.value.trim()&&!/^\d{4}-\d{4}$/.test(fields.schoolYear.value.trim()))throw Error('Use YYYY-YYYY for the school year.');
+  if(!globalMode&&focus==='learnerScale'){
+   state.reportSettings={...state.reportSettings,learnerScale:learnerSelect.value};
+   invalidateAnalysis();scheduleWorkspaceSave();save.disabled=true;
+   const ok=await flushWorkspace();save.disabled=false;
+   status.textContent=ok?'Settings saved. The report updates automatically.':'Save failed. Retry before closing.';
+   if(ok)editsPending=false;
+   return ok;
+  }
   const numeric=(node,lo,hi)=>{const n=Number(node.value);if(!node.value.trim()||!Number.isFinite(n)||n<lo||n>hi)throw Error('Enter '+node.getAttribute('aria-label')+' from '+lo+' to '+hi+'.');return n;};
-  const statisticalProfile=getProfile(),adjusted=override.value.trim()===''?null:Number(override.value);if(adjusted!==null&&(!Number.isSafeInteger(adjusted)||adjusted<1||adjusted>10000))throw Error('Adjusted group size must be a whole number from 1 to 10000.');if(!globalMode&&adjusted!==null){const selected=selectedSections(),n=selected.reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0);if(selected.every(s=>assessment.mode(s.snapshot.data)==='full')&&adjusted>Math.floor(n/2))throw Error('Adjusted group size cannot exceed '+Math.floor(n/2)+' for the selected population.');}const next={...old,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])),orientation:orientation.value,includeNotes:notes.checked,repeatTableHeadings:repeat.checked,legacyCompetencyComparison:legacyCompare.checked,logoData,linkSuccess:usePassing.checked,interventionThreshold:numeric(usePassing.checked?passInput:goalInput,0,100)};
+  const statisticalProfile=getProfile(),adjusted=override.value.trim()===''?null:Number(override.value);if(adjusted!==null&&(!Number.isSafeInteger(adjusted)||adjusted<1||adjusted>10000))throw Error('Adjusted group size must be a whole number from 1 to 10000.');if(!globalMode&&adjusted!==null){const selected=selectedSections(),n=selected.reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0);if(selected.every(s=>assessment.mode(s.snapshot.data)==='full')&&adjusted>Math.floor(n/2))throw Error('Adjusted group size cannot exceed '+Math.floor(n/2)+' for the selected population.');}const next={...old,learnerScale:learnerSelect.value,...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])),orientation:orientation.value,includeNotes:notes.checked,repeatTableHeadings:repeat.checked,legacyCompetencyComparison:legacyCompare.checked,logoData,linkSuccess:usePassing.checked,interventionThreshold:numeric(usePassing.checked?passInput:goalInput,0,100)};
   if(linked){const baseline={...identityDefaults,...linkedDefaults};const local=new Set(priorOverrides);for(const [k,v] of Object.entries(fields)){if(v.value.trim()===String(baseline[k]??'').trim())local.delete(k);else local.add(k);}if(logoTouched){if(logoData===String(linked.logoData||''))local.delete('logoData');else local.add('logoData');}next.localOverrides=[...local];}else delete next.localOverrides;
   if(globalMode){delete next.plan;delete next.selected;delete next.enrolled;save.disabled=true;const bloomDistribution=bloomInputs.map(node=>numeric(node,0,100));if(!shared.validDistribution(bloomDistribution))throw Error('Bloom percentages must total 100%.');const values={...next,threshold:numeric(passInput,0,100),groupPercent,bloomDistribution,numbering:numbering.value,statisticalProfile};if(window.parent!==window)await requestTOS('saveDefaults',values);else{const prefs=shared.readStorage(localStorage,shared.KEY),legacy=shared.readStorage(localStorage,shared.LEGACY),encoded=JSON.stringify(shared.merge(prefs,legacy,{},values));localStorage.setItem(shared.KEY,encoded);if(localStorage.getItem(shared.KEY)!==encoded)throw Error('Unable to verify saved defaults.');}save.disabled=false;status.textContent='Default settings saved locally for TOS and Item Analysis.';}
   else{const passing=numeric(passInput,0,100);const changed=passing!==state.threshold||adjusted!==state.groupSizeOverride||JSON.stringify(statisticalProfile)!==JSON.stringify(state.statisticalProfile);state.threshold=passing;$('passThreshold').value=String(passing);state.reportSettings=next;state.statisticalProfile=statisticalProfile;state.groupSizeOverride=adjusted;invalidateAnalysis();scheduleWorkspaceSave();save.disabled=true;const ok=await flushWorkspace();status.textContent=ok?'Settings saved.'+(changed?' The report updates automatically.':''):'Save failed. Retry before closing.';save.disabled=false;if(!ok)return false;}
@@ -1707,7 +1726,9 @@ async function openAnalysisSettings(focus){
  if(typeof focus==='string'&&!globalMode){
   const keep=new Set([body.firstChild]);
   const include=node=>{while(node&&node.parentElement!==body)node=node.parentElement;if(node)keep.add(node)};
-  if(focus==='threshold'){
+  if(focus==='learnerScale'){
+   include(learnerSelect);include(learnerNote);body.firstChild.textContent='Learner proficiency';
+  }else if(focus==='threshold'){
    [passInput,usePassing,goalInput].forEach(include);body.firstChild.textContent='Passing and intervention targets';
   }else if(['profile','difficulty','proficiency','discrimination','mastery'].includes(focus)){
    include(profileSelect);include(cutoffGrid);
