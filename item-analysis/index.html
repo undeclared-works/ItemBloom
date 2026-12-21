@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>ItemBloom v1.0.0-beta.20-dev.4 — Item Analysis</title><link rel="stylesheet" href="styles.css"><script src="../documents.js"></script><link rel="stylesheet" href="../sidebar.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>ItemBloom v1.0.0-beta.20-dev.5 — Item Analysis</title><link rel="stylesheet" href="styles.css"><script src="../documents.js"></script><link rel="stylesheet" href="../sidebar.css"></head>
 <body>
 <nav class="tabs" aria-label="Item Analysis workspace">
   <div class="step-row">
@@ -19,11 +19,11 @@
     <button id="tab-import" class="primary" data-view="import"><span>＋ Add Results</span></button>
     <button id="tab-key" class="light" data-view="key" disabled><span>Answer Key</span></button>
     <button id="editLive" class="light" hidden>Edit Responses</button>
-    <button id="snapshotButton" class="light">Import TOS</button>
+    <button id="snapshotButton" class="light">Import TOS / Test Paper</button>
     <button id="restoreSnapshot" class="light" hidden>Undo snapshot change</button>
     <button id="profileButton" class="light" hidden>Edit Competencies</button>
     <button id="layoutButton" class="light" hidden>Report Settings</button>
-    <button id="editPlan" class="light" hidden>Edit Plan</button>
+
   </div>
   <div id="liveBar"><strong role="status" id="liveScore"></strong><span id="snapshotLabel"></span></div>
   <div class="head"><div><h1 id="pageTitle">Import Exam Results</h1><p id="pageSubtitle">Import CSV/Excel results, or enter complete responses or option totals—all on this device.</p></div><span class="privacy">● Local processing only</span></div>
@@ -63,7 +63,7 @@
   </section>
   <section id="analysisView" class="view hide">
     <iframe id="livePaper" title="Current report preview"></iframe>
-    <div id="analysisDetails"><div class="inline-top"><div><h2>Item Analysis Overview</h2><p class="subtle">Current assessment only · Summary from the imported learner responses.</p></div><div class="ib-inline-actions"><button class="primary" id="openReports" type="button">Print / Export</button><button class="light" id="backKey">✎ Answer Key</button></div></div>
+    <div id="analysisDetails"><div class="inline-top"><div><h2>Item Analysis Overview</h2><p class="subtle">Current assessment only · Summary from the imported learner responses.</p></div><div class="ib-inline-actions"><button class="primary" id="openReports" type="button">Print / Save as PDF</button><button class="light" id="backKey">✎ Answer Key</button></div></div>
     <div class="summary" id="analysisSummary"></div>
      <div id="statisticalDetails" class="subtle"></div>
     <div class="analysiscontrols"><input type="hidden" id="passThreshold" value="75"><span class="subtle" id="passCounts"></span></div>

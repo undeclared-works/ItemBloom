@@ -23,7 +23,8 @@ test('overlapping learner groups use a unique header count',()=>{
  const payload=engine.aiPayload(plan);
  assert.ok(!JSON.stringify(payload).includes('Private learner'));
  assert.throws(()=>engine.validateAI({entries:[]},payload));
- assert.equal(engine.validateAI({entries:payload.map(x=>({id:x.id,skills:'Reasoning',activity:'Practice'}))},payload).length,2);
+ assert.throws(()=>engine.validateAI({entries:payload.map(x=>({id:x.id,skills:'Reasoning',activity:'Practice'}))},payload));
+ assert.equal(engine.validateAI({entries:payload.map(x=>({id:x.id,skills:'Reasoning',activity:'Practice',success:'Score at least 75%'}))},payload).length,2);
 });
 test('questionable items are withheld without changing original results and confirmation goes stale',()=>{
  const {a,s}=setup([0,2,4,4]);a.perItem[0].d=-.2;

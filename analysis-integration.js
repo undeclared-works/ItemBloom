@@ -227,6 +227,9 @@
  window.addEventListener('message',event=>{
   if(!workspace||event.source!==frame?.contentWindow||((location.origin==='null'||location.protocol==='file:')?event.origin!=='null'&&event.origin!==location.origin:event.origin!==location.origin))return;
   if(event.data?.type==='IB_DESK'){window.ItemBloomBar?.receive(event.data);return;}
+  if(event.data?.type==='IB_SETTINGS_CLOSED'&&new URL(frame.src).searchParams.get('settings')==='1'){
+   finishClose();window.ItemBloomPanel?.refresh();window.tosRefresh?.();return;
+  }
   if(event.data?.type==='IB_WORKSPACE_READY'){frameReady=true;frame.inert=false;return;}
   if(event.data?.type==='IB_WORKSPACE_SESSION_STATE'){if(event.data.ready===true){frameReady=true;frame.inert=false;}sessionState={...sessionState,...event.data};return;}
   if(event.data?.type==='IB_WORKSPACE_LEAVE_STATE'){const resolve=leaveQueries.get(event.data.requestId);if(resolve){sessionState={...sessionState,...event.data};resolve(event.data);}return;}

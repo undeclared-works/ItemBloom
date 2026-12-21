@@ -20,6 +20,8 @@ function read(prefs,legacy,base={}){
  const rawLogo=!migrated&&own(legacy,'logoData')?legacy.logoData:prefs.logoData;out.logoData=validLogo(rawLogo)?rawLogo:'';
  const analysis=migrated?obj(prefs.analysisDefaults):{...legacy,...obj(prefs.analysisDefaults)};
  for(const k of analysisKeys)if(own(analysis,k))out[k]=analysis[k];
+ // Earlier builds could store 70 without an explicit preference.
+ if(!Number.isFinite(out.threshold)||(out.threshold===70&&!prefs.thresholdChosenV21))out.threshold=75;
  out.repeatTableHeadings=out.repeatTableHeadings===true;out.legacyCompetencyComparison=out.legacyCompetencyComparison===true;out.statisticalProfile=profiles.normalize(out.statisticalProfile);const tos=obj(prefs.tosDefaults);out.bloomDistribution=validDistribution(tos.bloomDistribution)?tos.bloomDistribution.slice():DEFAULT_BLOOM.slice();out.numbering=tos.numbering==='horizontal'?'horizontal':'vertical';
  return out;
 }
@@ -30,7 +32,7 @@ function merge(prefs,legacy,base,input){
  for(const k of analysisKeys){const v=own(input,k)?input[k]:current[k];if(v===undefined)continue;if(k==='statisticalProfile'){analysisDefaults[k]=profiles.normalize(v);continue;}if(k==='orientation'){if(!['portrait','landscape'].includes(v))throw Error('Invalid paper orientation.');}else if(k==='linkSuccess'||k==='includeNotes'||k==='repeatTableHeadings'||k==='legacyCompetencyComparison'){if(typeof v!=='boolean')throw Error('Invalid notes setting.');}else if(!Number.isFinite(v)||v<(k==='groupPercent'?1:0)||v>(k==='groupPercent'?50:100))throw Error('Invalid computation setting: '+k);analysisDefaults[k]=v;}
  const bloom=own(input,'bloomDistribution')?input.bloomDistribution:current.bloomDistribution,numbering=own(input,'numbering')?input.numbering:current.numbering;
  if(!validDistribution(bloom))throw Error('Bloom distribution must contain six nonnegative percentages totaling 100%.');if(!['vertical','horizontal'].includes(numbering))throw Error('Invalid item placement sequence.');
- const next={...prefs,header,logoData:logo||null,analysisDefaults,tosDefaults:{bloomDistribution:bloom.slice(),numbering},sharedReportVersion:1};delete next.dist;return next;
+ const next={...prefs,thresholdChosenV21:!!prefs.thresholdChosenV21||own(input,'threshold'),header,logoData:logo||null,analysisDefaults,tosDefaults:{bloomDistribution:bloom.slice(),numbering},sharedReportVersion:1};delete next.dist;return next;
 }
 function placementPreference(prefs,numbering){if(!['vertical','horizontal'].includes(numbering))throw Error('Invalid item placement sequence.');return {...obj(prefs),tosDefaults:{...obj(prefs?.tosDefaults),numbering}};}
 function headerFor(prefs,legacy,base){const values=read(prefs,legacy,base),out={...obj(base),...obj(prefs?.header)};for(const k of sharedKeys)out[aliases[k]||k]=values[k];return out;}

@@ -56,6 +56,8 @@ async function parse(file){if(!file||file.size>MAX)throw Error('Test paper must 
  else if(/\.docx$/.test(name)){const xml=await unzipPart(await file.arrayBuffer(),'word/document.xml');const doc=checkXML(xml);const paragraphs=Array.from(doc.getElementsByTagNameNS('*','p'));text=paragraphs.map(p=>Array.from(p.getElementsByTagNameNS('*','t')).map(t=>t.textContent).join('')).join('\n');if(doc.getElementsByTagNameNS('*','numPr').length)notes.push('Word automatic list numbering is ambiguous and is not inferred. Convert list labels to explicit text numbers and reimport; verify every item placement.');if(doc.getElementsByTagNameNS('*','drawing').length)notes.push('Embedded images were not extracted; inspect image-based questions in the source file.');}
  else if(/\.pdf$/.test(name)){text=await parsePDF(file);notes.push('PDF text recognition is best-effort for simple single-column documents. Verify the question order and choices; complex layouts or scans may need DOCX/TXT conversion.');}
  else throw Error('Select a .txt or .docx test paper.');
- const questions=parseText(text);return {filename:file.name,questions,notes,importedAt:new Date().toISOString()};}
+ const tag=/^[ \t]*(?:ItemBloom\s+)?TOS\s*ID\s*[:=]\s*([\w.-]{1,149})[ \t]*\r?$/im;
+ const tosId=text.match(tag)?.[1];
+ const questions=parseText(text.replace(tag,''));return {filename:file.name,tosId,questions,notes,importedAt:new Date().toISOString()};}
 root.ItemBloomPaperParser={parse,parseText,validateQuestions,uniqueQuestion};
 })(globalThis);

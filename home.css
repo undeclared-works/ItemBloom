@@ -107,7 +107,7 @@ body[data-theme=dark] #ibHome .ibRecent,body[data-theme=dark] #ibStorage,body[da
  #ibHome .ibModules .ibArt{position:static;order:-1;transform:none;flex:none;width:42px;height:38px;z-index:auto}
  #ibHome :is(#tosLaunch,#tiaLaunch){display:flex;gap:6px}
  #ibHome .ibModules section button{margin:0;padding:6px 11px;font-size:13px;min-height:34px}
- #ibHome .ibName{font:700 14px/1.35 system-ui,sans-serif!important;color:var(--ui-heading)!important}
+ #ibHome .ibName{font:400 14px/1.35 system-ui,sans-serif!important;color:var(--ui-heading)!important}
  #ibHome #ibStorage.needsAccess{order:-1}
  #ibHome #ibStorage.needsAccess #resumeFolder{color:#492400!important;background:#ffc265!important}
  #ibHome #resumeFolder:disabled{display:none}
@@ -120,7 +120,7 @@ body[data-theme=dark] #ibHome .ibRecent,body[data-theme=dark] #ibStorage,body[da
 }
 
 @media screen{
- body[data-theme] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:#6b281c!important;text-shadow:0 1px 3px #fff9}
- body[data-theme=dark] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:#ffc3b3!important;text-shadow:0 1px 3px #321009}
+ body[data-theme] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:var(--ui-heading)!important;font-weight:400!important}
+ body[data-theme=dark] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:var(--ui-heading)!important}
  #ibHome :is(#openTos,#openAnalysis){display:grid;place-items:center;width:40px;min-width:40px;padding:0}
 }

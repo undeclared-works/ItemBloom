@@ -22,7 +22,7 @@ body:is(.deskClosed,.deskFocus) #deskNav,.deskShield,#deskNav [hidden],#deskNav 
 .deskLabel{font:700 10px/16px system-ui;text-transform:uppercase;letter-spacing:1.1px;opacity:.76;padding-left:4px}
 #deskNav .step+.deskLabel{margin-top:8px}
 #deskNav button,#deskNav #tosTools .step{display:flex;flex:none;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;white-space:normal;text-align:left;font:550 13px/1.25 system-ui!important;border-radius:8px;padding:7px 10px;min-height:33px;height:auto;margin:0;width:100%;box-shadow:none}
-#deskNav button:not(#tosAdd,#tosNotes,#snapshotButton,#tab-import,#profileButton,#editPlan,[data-screen="2"],.active,.reviewNeeded){color:var(--ink);background:var(--control);border:1px solid var(--edge)}
+#deskNav button:not(#tosAdd,#tosNotes,#snapshotButton,#tab-import,#profileButton,[data-screen="2"],.active,.reviewNeeded){color:var(--ink);background:var(--control);border:1px solid var(--edge)}
 #deskNav button:disabled{opacity:.52}
 #deskNav button:enabled:hover,.deskBtn:hover{filter:brightness(.94);outline:1px solid currentColor;outline-offset:-2px}
 #deskNav button:focus-visible,.deskBtn:focus-visible{outline:3px solid #248ce4;outline-offset:1px}
@@ -162,7 +162,7 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
  body nav#deskNav.deskNav :is(#tab-analysis,#tosTools button[data-screen="4"]).active{box-shadow:inset 4px 0 #a0e1d4!important}
  :is(dialog,.help-dialog,#fileActionForm) button.popupX{
   display:grid!important;place-items:center;flex:none;width:40px!important;min-width:40px;height:40px!important;min-height:40px;padding:0!important;
-  background:#bc202f!important;color:white!important;border:2px solid white!important;border-radius:11px;box-shadow:0 1px 5px #59142435;font:700 31px/1 Arial,sans-serif!important;cursor:pointer;z-index:30}
+  background:#bc202f!important;color:white!important;border:2px solid white!important;border-radius:11px;box-shadow:0 1px 5px #59142435;font:400 31px/1 Arial,sans-serif!important;cursor:pointer;z-index:30}
  button.popupX:hover{filter:brightness(.86)}
  dialog>.popupX,.help-dialog>.popupX,#fileActionForm>.popupX{position:absolute;top:7px;right:9px}
  .help-dialog:has(>.popupX),#fileActionForm:has(>.popupX){position:relative}
@@ -185,4 +185,21 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
 }
 @media screen{
  #deskNav details.deskFold:not([open])>:not(summary){display:none!important}
+}
+
+@media screen{
+ body .nav-top .brand,body .nav-top .brand em,body .deskName,#analysisDocumentName{font-weight:400!important}
+ #deskNav .analysisPair{display:flex;gap:5px}
+ #deskNav .analysisPair button{flex:1;min-width:0;justify-content:center;padding-inline:4px;font-size:12px;white-space:normal}
+ #deskNav #officeActions[hidden],#deskNav #analysisHistory[hidden]{display:none!important}
+ #deskNav #exportStatus{font:12px/1.35 system-ui;overflow-wrap:anywhere}
+ #deskNav #exportStatus:empty{display:none}
+ #snapshotPicker{width:min(470px,94vw)}
+ #snapshotPicker select{width:100%;margin:8px 0}
+ #snapshotPicker .paperPick{display:block;border-top:1px solid #95b3c5;padding:14px 0 4px;margin-top:16px}
+ #sectionPanel .sectionRemove{color:#96382e;border-color:#d7a8a1}
+ .columnDialog .planEditor .planCheck{display:flex;align-items:center;gap:8px}
+ .columnDialog .planEditor input[type=checkbox]{width:auto}
+ .columnDialog .planCard{padding:8px}
+ .columnDialog:has(.planRow){width:min(660px,94vw)}
 }

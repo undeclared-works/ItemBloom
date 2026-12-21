@@ -106,14 +106,14 @@ function build(a,s,settings={},meta={}){
  objective:cfg.objective||'To improve learners’ mastery of the selected competencies through guided practice, targeted feedback and follow-up assessment.'};
 }
 function aiPayload(plan){
- return plan.rows.map(r=>({id:'LC'+(r.index+1),competency:r.competency,items:r.usable.map(x=>({number:x.number,level:x.level,question:x.stem.slice(0,500),missed:x.missed,commonDistractor:x.distractor?.option}))}));
+ return plan.rows.map(r=>({id:'LC'+(r.index+1),competency:r.competency,successTarget:r.objective,items:r.usable.map(x=>({number:x.number,level:x.level,question:x.stem.slice(0,500),missed:x.missed,commonDistractor:x.distractor?.option}))}));
 }
 function validateAI(value,request){
  if(!Array.isArray(value?.entries)||!request.length||value.entries.length!==request.length)throw Error('Return one entry for every selected competency.');
  const ids=new Set(request.map(x=>x.id));
  return value.entries.map(x=>{
-  if(!ids.delete(x?.id)||!['skills','activity'].every(k=>typeof x[k]==='string'&&x[k].trim()&&x[k].length<=1500))throw Error('Check IDs, skills and activities. Each field must contain 1–1500 characters.');
-  return {id:x.id,skills:x.skills.trim(),activity:x.activity.trim()};
+  if(!ids.delete(x?.id)||!['skills','activity','success'].every(k=>typeof x[k]==='string'&&x[k].trim()&&x[k].length<=1500))throw Error('Check IDs, skills, activities and success indicators. Each field must contain 1–1500 characters.');
+  return {id:x.id,skills:x.skills.trim(),activity:x.activity.trim(),success:x.success.trim()};
  });
 }
 const api={build,fields,aiPayload,validateAI};

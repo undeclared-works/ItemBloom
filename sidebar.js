@@ -204,7 +204,15 @@
   const nav=make('nav','');nav.setAttribute('aria-label','Workspace commands');
   const reports=document.querySelector('.tabs'),commands=document.querySelector('.layout>.workTools');
   body.prepend(nav);const api=panel(nav);
-  const info=$('analysisFileBar'),out=group('File & output',info,$('openReports'));
+  const info=$('analysisFileBar'),history=make('div','analysisPair'),office=make('div','analysisPair');
+  history.id='analysisHistory';history.append($('undoKey'),$('redoKey'));
+  office.id='officeActions';
+  for(const label of ['Word','Excel']){
+   const exportButton=make('button','light','Export '+label);exportButton.id='export'+label;
+   office.append(exportButton);
+  }
+  const status=make('div','');status.id='exportStatus';status.setAttribute('role','status');
+  const out=group('File & output',history,info,$('openReports'),office,status);
   const scroll=make('div','deskScroll');
   const workspace=group('Workspace',$('tab-analysis'),hints());
   reports.querySelector('.step-row').remove();
