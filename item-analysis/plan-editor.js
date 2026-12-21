@@ -51,7 +51,7 @@ function assistant(plan,apply){
  box.append(direct,paste,button('Preview JSON',validate),status,preview,use,button('Cancel',()=>d.close()));
  d.append(box);document.body.append(d);d.onclose=()=>d.remove();d.showModal();
 }
-function editor(parent,settings,compute,changed,correctKey){
+function editor(parent,settings,compute,changed,correctKey,column=null){
  let plan,focus='',undo=[],redo=[],historyField=null;
  const cfg=()=>settings.strategy??={entries:{},reviews:{}};
  const entry=r=>(cfg().entries??={})['lc:'+r.id]??={};
@@ -74,12 +74,56 @@ function editor(parent,settings,compute,changed,correctKey){
   const target=Array.from(container.querySelectorAll('[data-focus]')).find(x=>x.dataset.focus===focus);
   if(target){target.open=true;target.scrollIntoView({block:'nearest'});const control=target.querySelector('[name="'+issue.field+'"]');control?.focus();}
  }
+ function targets(card,r){
+   const saved=r.saved,key='lc:'+r.id;
+   const mode=node('select');mode.name='target';mode.setAttribute('aria-label','Target Clientele for competency '+(r.index+1));
+   for(const [k,label] of (plan.full?[['auto','Individual learners below the passing target'],['group','Teacher-selected group']]:[['manual','Specify target group']]).concat([['whole','Whole class']])){
+    const o=node('option',label);o.value=k;mode.append(o);
+   }
+   mode.value=r.mode;mode.onchange=()=>update(()=>{const e=entry(r);e.mode=mode.value;if(e.mode==='group')e.people??=r.recommended;});
+   card.append(node('h4','Target Clientele · '+(r.count??'—')),mode);
+   if(r.mode==='manual'){
+    card.append(field('Group description',saved.clientele,v=>update(()=>entry(r).clientele=v,false)),field('Number of learners',saved.count,v=>update(()=>entry(r).count=v?Number(v):null,false),'number'));
+   }else if(plan.full){
+    const list=details('Review learners',r.mode==='group');const selected=new Set(r.chosen.map(p=>p.id));
+    const populate=()=>{
+     if(!list.open||list.children.length>1)return;
+    for(const person of plan.people){
+     const isChosen=selected.has(person.id);
+     list.append(checkbox(person.label,isChosen,v=>update(()=>{
+      const e=entry(r),ids=new Set(r.chosen.map(p=>p.id));if(v)ids.add(person.id);else ids.delete(person.id);e.mode='group';e.people=[...ids];focus=key;
+     })));
+    }
+    };list.ontoggle=populate;populate();card.append(list);
+   }
+ }
  function render(){
   plan=compute();
   const open=new Set(Array.from(container.querySelectorAll('details[open]')).map(d=>d.dataset.focus));
   container.replaceChildren();
   function panel(title,key,initial=false){
    const d=details(title,focus===key||open.has(key)||initial);d.dataset.focus=key;container.append(d);return d;
+  }
+  // A column edit operates on a separate draft with the same dependency rules as the full editor.
+  const only=column?.field;
+  if(only==='objective'||only==='evidence'){
+   container.append(field('Text',plan[only],v=>update(()=>cfg()[only]=v,false),'area'));return;
+  }
+  if(only&&only!=='baseline'){
+   if(only==='target'&&!plan.full&&plan.rows.length>1)container.append(field('Unique target learners across competencies',cfg().uniqueCount,v=>update(()=>cfg().uniqueCount=v?Number(v):null,false),'number'));
+   if(only==='success'||only==='target')container.append(node('p','Success target · '+plan.threshold+'%'));
+   for(const r of plan.rows){
+    if(column.selected!==undefined&&column.selected!==r.id)continue;
+    container.append(node('h3',r.competency));
+    if(only==='target'){targets(container,r);continue;}
+    if(only==='success')container.append(node('p','Baseline · '+(r.mastery==null?'Pending':r.mastery.toFixed(2)+'%')));
+    const f=field(engine.fields[only],r.values[only],v=>update(()=>{
+     const e=entry(r);(e.values??={})[only]=v;(e.origin??={})[only]='teacher';
+    },false),only==='date'?'date':'area');
+    f.lastChild.name=only;f.lastChild.disabled=!!r.saved.locked;container.append(f);
+    if(r.saved.locked)container.append(node('p','Unlock this competency in Edit Plan to make changes.'));
+   }
+   return;
   }
   const chosen=plan.rows.length,flagged=plan.reviews.filter(x=>x.pending);
   container.append(node('p',chosen+' selected · '+(plan.unique??'Unconfirmed')+' target learners · '+plan.threshold+'% success target'));
@@ -89,6 +133,11 @@ function editor(parent,settings,compute,changed,correctKey){
     for(const k of ['skills','activity'])if(e.origin?.[k]!=='teacher'){(e.values??={})[k]=x[k];(e.origin??={})[k]='AI';}
    }
   })),'planAI'));
+  if(only==='baseline'){
+   container.replaceChildren(node('p','Select competencies for intervention. Review flagged items in Edit Plan.'));
+   for(const r of plan.all)container.append(checkbox(r.competency+' · '+(r.mastery==null?'Pending':r.mastery.toFixed(2)+'%'),r.included,v=>update(()=>entry(r).include=v)));
+   return;
+  }
   const checks=panel(flagged.length?'Review '+flagged.length+' flagged item(s)':'Review test items','review',!!flagged.length);
   checks.append(node('p','Pending and excluded items do not contribute to recommendations. Original scores stay unchanged. Review wording and answer keys yourself when question text or discrimination is unavailable.'));
   for(const r of [...plan.reviews].sort((a,b)=>Number(b.pending)-Number(a.pending))){
@@ -116,26 +165,7 @@ function editor(parent,settings,compute,changed,correctKey){
    if(!r.included)continue;
    if(r.usable.length<=2)card.append(checkbox('Limited evidence. I verified this competency with supplementary assessment.',saved.confirmLimited,v=>update(()=>entry(r).confirmLimited=v)));
    if(r.mastery>=plan.threshold)card.append(node('p','The baseline already meets the target. Review the suggested success indicator.'));
-   const mode=node('select');mode.name='target';mode.setAttribute('aria-label','Target Clientele for competency '+(r.index+1));
-   for(const [k,label] of (plan.full?[['auto','Individual learners below the passing target'],['group','Teacher-selected group']]:[['manual','Specify target group']]).concat([['whole','Whole class']])){
-    const o=node('option',label);o.value=k;mode.append(o);
-   }
-   mode.value=r.mode;mode.onchange=()=>update(()=>{const e=entry(r);e.mode=mode.value;if(e.mode==='group')e.people??=r.recommended;});
-   card.append(node('h4','Target Clientele · '+(r.count??'—')),mode);
-   if(r.mode==='manual'){
-    card.append(field('Group description',saved.clientele,v=>update(()=>entry(r).clientele=v,false)),field('Number of learners',saved.count,v=>update(()=>entry(r).count=v?Number(v):null,false),'number'));
-   }else if(plan.full){
-    const list=details('Review learners',r.mode==='group');const selected=new Set(r.chosen.map(p=>p.id));
-    const populate=()=>{
-     if(!list.open||list.children.length>1)return;
-    for(const person of plan.people){
-     const isChosen=selected.has(person.id);
-     list.append(checkbox(person.label,isChosen,v=>update(()=>{
-      const e=entry(r),ids=new Set(r.chosen.map(p=>p.id));if(v)ids.add(person.id);else ids.delete(person.id);e.mode='group';e.people=[...ids];focus=key;
-     })));
-    }
-    };list.ontoggle=populate;populate();card.append(list);
-   }
+   targets(card,r);
    card.append(button(saved.locked?'Unlock fields':'Lock fields',()=>update(()=>{const e=entry(r);e.locked=!saved.locked;if(e.locked){e.values={...r.values};e.lockedGoal=r.objective;}else{for(const k of Object.keys(e.values||{}))if(!e.origin?.[k])delete e.values[k];}})));
    if(!saved.locked){
     card.append(button('Regenerate',()=>update(()=>{const e=entry(r);for(const k of ['activity','skills','success'])if(e.origin?.[k]!=='teacher'){(e.values??={})[k]=r.defaults[k];(e.origin??={})[k]='offline';}})),

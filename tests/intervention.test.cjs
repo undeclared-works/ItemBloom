@@ -58,4 +58,7 @@ test('backup round trip preserves a 70% assessment, edited and locked plan and i
  Object.assign(s,{threshold:70,originalKey:s.key,reportSettings:{linkSuccess:false,interventionThreshold:81.25,strategy}});
  const restored=backup.decode(backup.exportWorkspace({metadata:{id:'a',itemCount:4,learnerCount:4},snapshot:s})).record.snapshot;
  assert.equal(restored.threshold,70);assert.deepEqual(restored.reportSettings,s.reportSettings);
+ delete s.threshold;
+ const legacy=backup.decode(backup.exportWorkspace({metadata:{id:"b",itemCount:4,learnerCount:4},snapshot:s})).record.snapshot;
+ assert.equal(legacy.threshold,75);
 });

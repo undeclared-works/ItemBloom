@@ -150,3 +150,39 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
  #deskNav #finalChoices{margin-top:6px}
  #deskNav #selectReports{margin-top:5px}
 }
+
+@media screen{
+ #deskNav .deskFold{display:block;flex:none;width:100%;min-width:0;border:0;margin:0;padding:0;background:none;color:inherit;box-shadow:none}
+ #deskNav .deskFold>summary{display:list-item;cursor:pointer;padding:5px 3px;list-style:revert;opacity:1;color:var(--ink);font:700 11px/1.45 system-ui;letter-spacing:.85px}
+ #deskNav .deskFold>summary:hover{background:#558fc41a}
+ #deskNav .deskFold>.step{margin-top:5px}
+ #deskNav.locked .deskFold{pointer-events:none}
+ body nav#deskNav.deskNav :is(#tab-analysis,#tosTools button[data-screen="4"]):not(:disabled){
+  color:white!important;background:#106864!important;border-color:#0d5853!important;font-weight:700!important;min-height:37px}
+ body nav#deskNav.deskNav :is(#tab-analysis,#tosTools button[data-screen="4"]).active{box-shadow:inset 4px 0 #a0e1d4!important}
+ :is(dialog,.help-dialog,#fileActionForm) button.popupX{
+  display:grid!important;place-items:center;flex:none;width:40px!important;min-width:40px;height:40px!important;min-height:40px;padding:0!important;
+  background:#bc202f!important;color:white!important;border:2px solid white!important;border-radius:11px;box-shadow:0 1px 5px #59142435;font:700 31px/1 Arial,sans-serif!important;cursor:pointer;z-index:30}
+ button.popupX:hover{filter:brightness(.86)}
+ dialog>.popupX,.help-dialog>.popupX,#fileActionForm>.popupX{position:absolute;top:7px;right:9px}
+ .help-dialog:has(>.popupX),#fileActionForm:has(>.popupX){position:relative}
+ :is(dialog,.help-dialog,#fileActionForm):has(>.popupX) :is(h2,h3):first-child{padding-right:46px}
+ dialog.ib-formal-reports .ib-report-title{padding-right:52px}
+ dialog.ib-formal-reports .ib-report-toolbar{padding-right:50px}
+}
+@media screen{
+ dialog.columnDialog,dialog.columnSettings{width:min(500px,94vw);max-height:88dvh;overflow:auto;border-radius:15px}
+ dialog.columnSettings [hidden]{display:none!important}
+ dialog.columnSettings .ib-report-fields{grid-template-columns:1fr}
+ .columnDialog .dialogbody{display:grid;gap:12px}
+ .columnDialog h2{font-size:19px;margin:3px 0 10px}
+ .columnDialog label{display:grid;gap:5px;font-size:13px}
+ .columnDialog [role=alert]{color:#b82131}
+ .columnDialog [role=alert]:empty{display:none}
+ .columnDialog .columnValue{display:flex;gap:12px;justify-content:space-between;padding:8px;background:var(--soft,#edf5ff);border-radius:6px}
+ .columnDialog .planEditor{display:grid;gap:8px}
+ .columnDialog textarea{min-height:105px}
+}
+@media screen{
+ #deskNav details.deskFold:not([open])>:not(summary){display:none!important}
+}

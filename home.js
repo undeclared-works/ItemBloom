@@ -21,9 +21,9 @@
  shell.innerHTML=`
  <div class="ibModules">
   <section><h2>Table of Specifications</h2><p>Plan how test items cover each competency.</p>
-   <div id="tosLaunch"><button id="openTos">Open</button></div>${art(false)}</section>
+   <div id="tosLaunch"><button id="openTos" title="Open Table of Specifications" aria-label="Open Table of Specifications"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 18V4h7l2 3h9v3M2 18l4-8h17l-4 8z"/></svg></button></div>${art(false)}</section>
   <section><h2>Item Analysis</h2><p>Review results and plan interventions.</p>
-   <div id="tiaLaunch"><button id="openAnalysis">Open</button></div>${art(true)}</section>
+   <div id="tiaLaunch"><button id="openAnalysis" title="Open Item Analysis" aria-label="Open Item Analysis"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 18V4h7l2 3h9v3M2 18l4-8h17l-4 8z"/></svg></button></div>${art(true)}</section>
   <div class="upcoming"><span aria-hidden="true">✎</span> Test Paper Construction <small>Coming soon</small></div>
   <div class="upcoming"><span aria-hidden="true">▤</span> Strategic Intervention Material (SIM) <small>Planned</small></div>
  </div>

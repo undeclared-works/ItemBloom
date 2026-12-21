@@ -203,7 +203,7 @@ async function loadWorkspace(id){
  setCSV(a.data,true);workspaceId=record.metadata.id;restoreView();
  documentName=record.metadata.draft==='yes'?'':ItemBloomDocuments.nameOf(record.metadata);
  documentCreated=record.metadata.createdAt||record.metadata.updatedAt||'';workspaceBaseline=record.baseline;sessionCheckpointId=checkpointReady||null;sessionNewDraft=false;sessionCanDiscard=checkpointReady;sessionChanged=false;conflictBlocked=false;dirtyRevision=0;persistedRevision=0;queuedRevision=0;lastSaveOk=true;
- state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??70);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};
+ state.key=a.key.map(x=>[...x]);state.originalKey=a.originalKey.map(x=>[...x]);state.points=[...a.points];state.modes=[...a.modes];state.choiceCount=a.choiceCount;state.threshold=Number(a.threshold??75);state.groupPercent=Number(a.groupPercent??27);state.statisticalProfile=parser.profiles.normalize(a.statisticalProfile||{preset:'legacy-v1'});state.groupSizeOverride=a.groupSizeOverride??null;state.edits=a.edits||[];state.linkedAssessment=a.linkedAssessment||null;state.competencyMap=a.competencyMap||[];state.bloomMap=a.bloomMap||[];state.reportSettings=a.reportSettings||{};
  if(state.reportSettings.linkSuccess===undefined&&Number.isFinite(state.reportSettings.interventionThreshold))state.reportSettings.linkSuccess=false;state.attachedSections=a.attachedSections||[];state.scopeIds=(a.scopeIds||[]).filter(id=>id===workspaceId||state.attachedSections.some(s=>s.id===id));state.paper=a.paper||null;state.manualMode=a.manualMode||null;state.sectionsText=String(a.sectionsText||'');$('analysisSections').value=state.sectionsText||state.linkedAssessment?.section||'';state.undo=[];state.redo=[];state.analysis=null;
  $('passThreshold').value=state.threshold;$('groupPercent').value=String(state.groupPercent);renderChoiceCount();updateHistoryButtons();renderImport();switchView('import');await refreshAssessmentOptions();renderPaperPreview();recalculate();if(state.analysis&&!sourceReview()){switchView('analysis');}
  }finally{loadingWorkspace=false;sessionChanged=false;publishSessionState();}
@@ -315,7 +315,7 @@ async function paintReport(){
  $('analysisDetails').hidden=detailBox.hidden=$('deskDetails').hidden=false;
  detailBox.open=false;
  $('editPlan').dataset.note='';
- $('pageTitle').textContent='Final reports';
+ $('pageTitle').textContent='My Reports';
  $('pageSubtitle').textContent=a?.scope?.sections?.map(s=>s.name).join(' · ')||'Selected sections';
  if(!a||sourceReview())return;
  try{
@@ -362,6 +362,7 @@ $('snapshotButton').onclick=async()=>{
  const select=el('select',{'aria-label':'Saved TOS'}),status=el('p',{role:'status'},'Loading assessments…');
  const cancel=el('button',{class:'light'},'Close'),apply=el('button',{class:'primary'},'Import snapshot');
  apply.disabled=true;cancel.onclick=()=>d.close();d.onclose=()=>d.remove();
+ d.oncancel=e=>{if(cancel.disabled)e.preventDefault()};
  body.append(el('h2',{},'Import TOS'),el('p',{},'Copy item numbers, competencies and school details into this analysis. The original stays unchanged.'),select,status,apply,cancel);
  d.append(body);document.body.append(d);d.showModal();
  try{
@@ -437,6 +438,163 @@ liveFit.onclick=()=>{fitWhole=false;zoomPaper(null)};
 liveSlider.oninput=()=>zoomPaper(Number(liveSlider.value)/100);
 window.addEventListener('resize',()=>{if(state.view==='analysis'&&!paperView.hidden&&liveScale===null)zoomPaper(null);});
 document.addEventListener('keydown',e=>{if(state.view==='analysis'&&!document.querySelector('dialog[open]'))zoomKeys(e,()=>zoomPaper(1));});
+// Only the interactive frame receives these handlers. No controls enter print or Office output.
+function bindPaperDrag(doc){
+ let start=null,suppress=false;
+ const root=doc.documentElement,scroller=doc.scrollingElement;
+ doc.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.isPrimary===false||e.pointerType==='touch')return;
+  suppress=false;
+  start={id:e.pointerId,x:e.clientX,y:e.clientY,left:scroller.scrollLeft,top:scroller.scrollTop};
+ });
+ doc.addEventListener('pointermove',e=>{
+  if(!start||e.pointerId!==start.id)return;
+  const dx=e.clientX-start.x,dy=e.clientY-start.y;
+  if(!suppress){
+   if(Math.hypot(dx,dy)<5)return;
+   suppress=true;root.classList.add('grabbing');
+   if(root.hasPointerCapture&&e.isTrusted)root.setPointerCapture(e.pointerId);
+  }
+  scroller.scrollTo(start.left-dx,start.top-dy);
+ });
+ function end(){start=null;root.classList.remove('grabbing')}
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])doc.addEventListener(name,end);
+ doc.defaultView.addEventListener('blur',end);
+ doc.addEventListener('dragstart',e=>e.preventDefault());
+ doc.addEventListener('click',e=>{
+  if(!suppress||e.detail===0)return;
+  e.stopImmediatePropagation();e.preventDefault();suppress=false;
+ },true);
+}
+function columnDialog(title,render,apply){
+ const d=el('dialog',{class:'columnDialog','aria-label':title}),form=el('form',{class:'dialogbody'});
+ const error=el('p',{role:'alert'}),save=el('button',{type:'submit',class:'primary'},'Apply');
+ let dirty=false;
+ const changed=()=>{dirty=true};
+ form.append(el('h2',{},title));render(form,changed);
+ form.append(error);if(apply)form.append(save);
+ form.oninput=changed;
+ d.oncancel=e=>{if(dirty&&!confirm('Discard changes to this column?'))e.preventDefault()};
+ d.onclose=()=>d.remove();
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!apply)return;
+  try{apply();d.close()}catch(err){error.textContent=err.message}
+ };
+ d.append(form);document.body.append(d);d.showModal();
+}
+function planColumn(field,title,index){
+ const draft=structuredClone(state.reportSettings),a=state.analysis;
+ const snapshot={...currentWorkspaceSnapshot(),workspaceId,reportLearnerSections:selectedSections().map(s=>s.snapshot)};
+ const compute=()=>reports.interventionPlan(a,snapshot,draft);
+ const selected=compute().rows[index]?.id;
+ columnDialog(title,(form,changed)=>{
+  ItemBloomPlanEditor(form,draft,compute,changed,()=>{}, {field,selected});
+ },()=>{
+  if(state.analysis!==a)throw Error('Results changed. Reopen this column.');
+  if(!draft.strategy)return;
+  state.reportSettings.strategy=draft.strategy;scheduleWorkspaceSave();void paintReport();
+ });
+}
+function scoreColumn(title,rows,col,byItem){
+ const a=state.analysis,d=state.data,scope=selectedSections();
+ const local=scope.length===1&&scope[0].id===workspaceId;
+ const ids=byItem?[...new Set(rows.map(r=>Number(r.cells[0].textContent)).filter(n=>Number.isInteger(n)&&n>0&&n<=d.itemCount))]:[];
+ const counts=d.entryMode==='aggregate',inputs=[],options=[],responses=[];
+ const optionTotals=isOptionCounts()&&/selection|option|frequency/i.test(title);
+ const responseList=!isAggregate()&&ids.length===1&&/correct|selection|frequency|^DL$/i.test(title);
+ const canEdit=local&&ids.length>0;
+ columnDialog(title,form=>{
+  form.append(el('p',{class:'subtle'},'Calculated from '+a.examineeCount+' examinees · '+a.perItem.filter(x=>x.p!==null).length+' scored items. '+(canEdit?'Edit the source below to recalculate.':'Only source data can change calculated results.')));
+  for(const row of rows){
+   const cell=row.cells[col];if(!cell)continue;
+   const line=el('div',{class:'columnValue'});
+   const label=byItem?'Q'+row.cells[0].textContent+(row.closest('[data-report="distractors"]')?' · '+row.cells[1].textContent:''):row.cells[0].textContent;
+   line.append(el('span',{},label),el('strong',{},cell.textContent||'—'));form.append(line);
+  }
+  if(canEdit)for(const n of ids){
+   const j=n-1;
+   if(optionTotals){
+    for(let i=0;i<state.choiceCount;i++){
+     const letter=String.fromCharCode(65+i);
+     const label=el('label',{},'Q'+n+' · Option '+letter);
+     const input=el('input',{type:'number',min:0,max:d.examineeCount,required:'',step:1});
+     input.value=d.optionCounts[j][letter]||0;
+     label.append(input);form.append(label);options.push({j,letter,input});
+    }
+    continue;
+   }
+   const label=el('label',{},'Q'+n+(counts?' · Number correct':' · Accepted answer(s)'));
+   const input=counts?el('input',{type:'number',min:0,max:d.examineeCount,step:1,required:''}):el('input',{type:'text',maxlength:40});
+   input.value=counts?d.correctCounts[j]:state.key[j].join(', ');
+   label.append(input);form.append(label);inputs.push({j,input});
+   if(!counts)form.append(el('small',{},state.points[j]+' pt · '+(state.modes[j]==='all'?'All required':'Any one')+' · Separate choices with commas.'));
+  }
+  if(canEdit&&responseList){
+   const j=ids[0]-1,list=el('details');list.append(el('summary',{},'Responses for Q'+(j+1)));
+   for(const learner of d.learners){
+    const label=el('label',{},learner.name),input=el('input',{maxlength:20});
+    input.value=learner.answers[j];label.append(input);list.append(label);
+    responses.push({learner,j,input});
+   }
+   form.append(list);
+  }
+  const link=(text,fn)=>{const b=el('button',{type:'button',class:'light'},text);b.onclick=()=>{
+    const dialog=form.closest('dialog');if(!dialog.dispatchEvent(new Event('cancel',{cancelable:true})))return;
+    dialog.close();fn();
+  };form.append(b)};
+  if(!counts&&local&&!ids.length)link('Review scoring rules',()=>switchView('key'));
+  link(local?'Review results':'Review sections',()=>switchView('import'));
+ },canEdit?()=>{
+  if(a!==state.analysis)throw Error('Results changed. Reopen this column.');
+  if(optionTotals){
+   const totals=new Map();
+   for(const {j,input} of options){
+    totals.set(j,(totals.get(j)||0)+input.valueAsNumber);
+    if(totals.get(j)>d.examineeCount)throw Error('Q'+(j+1)+' exceeds the number of examinees.');
+   }
+   for(const {j,letter,input} of options)d.optionCounts[j][letter]=input.valueAsNumber;
+   invalidateAnalysis();renderAggregateGrid();refreshReadiness();scheduleWorkspaceSave();
+  }else if(counts){
+   for(const {j,input} of inputs)d.correctCounts[j]=input.valueAsNumber;
+   invalidateAnalysis();renderAggregateGrid();refreshReadiness();scheduleWorkspaceSave();
+  }else{
+   const key=structuredClone(state.key);
+   for(const {j,input} of inputs){
+    const values=[...new Set(input.value.trim().toUpperCase().split(/[ ,/]+/).filter(Boolean))].sort();
+    if((!values.length&&state.points[j]>0)||values.some(v=>!/^[A-JT]$/.test(v)||v==='T'&&!isTrueFalseItem(j)||!keyWithinChoices(v,j)))throw Error('Check the accepted choices for Q'+(j+1)+'.');
+    key[j]=values;
+   }
+   const edits=[];
+   for(const {learner,j,input} of responses){
+    if(input.value===learner.answers[j])continue;
+    const parsed=parser.responseToken(input.value);
+    if(!parsed.valid||[...parsed.value].some(v=>v==='T'&&!isTrueFalseItem(j)||!keyWithinChoices(v,j)))throw Error('Check the response for '+learner.name+'.');
+    edits.push({learner,j,value:parsed.value});
+   }
+   if(edits.length){
+    for(const {learner,j,value} of edits){
+     state.edits.push({learner:learner.id,item:j+1,from:learner.answers[j],to:value});
+     learner.answers[j]=value;
+    }
+    updateResponseSummary();renderResponseGrid();scheduleWorkspaceSave();
+   }
+   editorMutation(()=>state.key=key);
+   if(sourceReview())switchView('key');
+  }
+ }:null);
+}
+function sectionColumn(){
+ const field=el('input',{maxlength:180});field.value=$('analysisSections').value;
+ columnDialog('Sections',form=>{
+  const label=el('label',{},'Current section');label.append(field);form.append(label);
+  for(const s of state.attachedSections)form.append(el('p',{},s.name));
+ },()=>{
+  if(state.attachedSections.some(s=>s.name.trim().toLowerCase()===(field.value.trim()||'Current section').toLowerCase()))throw Error('Choose a unique section name.');
+  $('analysisSections').value=field.value;$('analysisSections').dispatchEvent(new Event('change'));
+ });
+}
+
 $('livePaper').onload=()=>{
  const doc=paperView.contentDocument;
  if(!doc?.body||paperView.hidden)return;
@@ -458,29 +616,72 @@ $('livePaper').onload=()=>{
  },{passive:false});
  doc.addEventListener('keydown',e=>zoomKeys(e,()=>zoomPaper(1)));
  const style=doc.createElement('style');
- style.textContent='@media screen{[data-edit]{cursor:pointer}.showAreas [data-edit]{outline:1px dashed #2977c9;outline-offset:-1px;background:#499ce80d}[data-edit]:is(:hover,:focus-visible){outline:2px solid #327bc4;outline-offset:-2px;background:#499ce81a}}';
+ bindPaperDrag(doc);
+ style.textContent='@media screen{html,body{cursor:grab;user-select:none;-webkit-user-select:none}html.grabbing *{cursor:grabbing!important}.hotColumn{background:#e6f2ff!important}[data-edit]{cursor:pointer}.showAreas [data-edit]{outline:1px dashed #2977c9;outline-offset:-1px;background:#499ce80d}[data-edit]:is(:hover,:focus-visible){outline:2px solid #327bc4;outline-offset:-2px;background:#499ce81a}}';
  doc.head.append(style);doc.body.classList.toggle('showAreas',$('showAreas').checked);
  function edit(node,label,fn){
   node.title=label;node.tabIndex=0;node.dataset.edit=label;node.setAttribute('aria-label',label);
-  const activate=()=>{if(doc===paperView.contentDocument&&!paperView.hidden)fn()};
+  const activate=()=>{if(doc===paperView.contentDocument&&!paperView.hidden&&state.analysis)fn()};
   node.onclick=activate;
   node.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();activate()}};
  }
  const settings=()=>void openAnalysisSettings();
- doc.querySelectorAll('header,.meta-six,.signatures,aside').forEach(n=>edit(n,'Report settings',settings));
+ doc.querySelectorAll('header,aside').forEach(n=>edit(n,'Report settings',settings));
+ const planFields=['baseline','skills','target','length','schedule','activity','responsible','date','monitor','success'];
+ const metaKeys={'Grade':'grade','Grade Level':'grade','Subject':'subject','Learning Area':'subject','Term':'term','Assessment type':'testType','School year':'schoolYear','School':'school','Teacher':'teacher','School Head':'approvedBy','Interpretation preset':'profile'};
+ function metric(title,value){
+  if(/criterion|threshold/i.test(title))return openAnalysisSettings('threshold');
+  if(/proficiency|interpretation/i.test(title))return openAnalysisSettings('proficiency');
+  if(/target learner/i.test(title))return planColumn('target',title);
+  if(/^(Class|Section\(s\))$/.test(title))return sectionColumn();
+  if(Object.hasOwn(metaKeys,title))return openAnalysisSettings(metaKeys[title]);
+  return scoreColumn(title+' · '+value,[],0,false);
+ }
+ for(const table of doc.querySelectorAll('.meta-six,.metric-grid')){
+  for(const row of table.rows)for(let i=0;i<row.cells.length;i+=2){
+   const pair=[row.cells[i],row.cells[i+1]],title=pair[0].textContent.trim();
+   if(title)for(const cell of pair)edit(cell,title,()=>metric(title,pair[1].textContent));
+  }
+ }
+ doc.querySelectorAll('.signatures td').forEach(cell=>edit(cell,'Edit signatory',()=>openAnalysisSettings('sign',cell.querySelector('b')?.textContent)));
  for(const section of doc.querySelectorAll('article section')){
   const id=section.closest('article').dataset.report;
-  if(id==='intervention')edit(section,'Edit intervention plan',()=>void openReportDialog(true));
-  else if(id==='mastery'||section.querySelector('.competency-distribution'))edit(section,'Edit competencies',editCompetencies);
-  else if(id==='consolidated')edit(section,'Edit results and sections',()=>switchView('import'));
-  else if(['items','distractors','reconstruction'].includes(id)){
-   const items=new Map((state.analysis?.perItem||[]).map(item=>[item.item,item]));
-   section.querySelectorAll('h2,thead').forEach(n=>edit(n,isAggregate()?'Edit results':'Edit answer key',()=>switchView(isAggregate()?'import':'key')));
-   for(const row of section.querySelectorAll('tbody tr')){
-    const item=items.get(Number(row.cells[0]?.textContent));
-    if(item)edit(row,'Inspect item '+item.item,()=>showItem(item));
+  if(id==='intervention'){
+   const title=section.querySelector('h2').textContent;
+   const key=title==='Objective'?'evidence':title.startsWith('Objective of')?'objective':'baseline';
+   section.querySelectorAll('h2,p').forEach(n=>edit(n,title,()=>planColumn(key,title)));
+  }
+  for(const table of section.querySelectorAll('table:not(.metric-grid)')){
+   const rows=Array.from(table.tBodies[0].rows);
+   const item=['items','reconstruction','distractors'].includes(id);
+   for(const head of table.tHead?.rows[0].cells||[]){
+    const col=head.cellIndex,title=head.textContent.trim();
+    const cells=[head,...rows.map(row=>row.cells[col]).filter(Boolean)];
+    for(const cell of cells){
+     const row=cell.parentElement;
+     const hover=on=>cells.forEach(c=>c.classList.toggle('hotColumn',on));
+     cell.onmouseenter=()=>hover(true);cell.onmouseleave=()=>hover(false);
+     edit(cell,title,()=>{
+      const subset=cell===head?rows:[row];
+      if(id==='intervention')return planColumn(planFields[col],title,cell===head?undefined:row.sectionRowIndex);
+      const ranked=id==='mastery'&&table.tHead.rows[0].cells[0].textContent==='Rank';
+      if(ranked||title==='Competency'){
+       const itemIndex=Number(row.cells[0].textContent)-1;
+       const name=ranked?row.cells[1]?.textContent:null;
+       const matches=(state.linkedAssessment?.rows||[]).map((r,i)=>r.text===name?i:-1).filter(i=>i>=0);
+       const index=ranked?(matches.length===1?matches[0]:undefined):state.competencyMap[itemIndex];
+       return editCompetencies('column',cell===head?undefined:index);
+      }
+      if(table.classList.contains('competency-distribution'))return openAnalysisSettings('mastery');
+      if(/proficiency/i.test(title)||table.classList.contains('compact-table')&&id==='performance'&&!section.querySelector('.competency-distribution'))return openAnalysisSettings('proficiency');
+      if(/^(Di|Upper correct|Lower correct|Option Di|Discrimination|BEA Di band)$/i.test(title))return openAnalysisSettings('discrimination');
+      if(/^(Difficulty|BEA DL band)$/i.test(title))return openAnalysisSettings('difficulty');
+      if(id==='consolidated'&&title==='Section')return sectionColumn();
+      scoreColumn(title,subset,col,item);
+     });
+    }
    }
-  }else edit(section,'Report and computation settings',settings);
+  }
  }
 };
 
@@ -823,7 +1024,7 @@ async function chooseAssessment(id){
  if(!state.sectionsText.trim()&&detail.section&&state.attachedSections.some(s=>s.name.trim().toLowerCase()===detail.section.trim().toLowerCase()))throw Error('The TOS section duplicates an attached section. Name the primary section before linking.');if(!state.sectionsText.trim())$('analysisSections').value=detail.section||'';rememberMapping();state.linkedAssessment=detail;state.competencyMap=mapping.map;state.bloomMap=mapping.bloom;invalidateAnalysis();scheduleWorkspaceSave();renderImport();$('linkedAssessmentNotice').textContent='Connected to '+detail.title+' · exact competency and Bloom placements copied.';void refreshAssessmentOptions();return true;
  }catch(ex){$('linkedAssessment').value=old;$('linkedAssessmentNotice').textContent='Unable to link: '+ex.message;}
 }
-function editCompetencies(){
+function editCompetencies(mode,index){
  if(!state.data)return;
  const dialog=el('dialog'),box=el('div',{class:'dialogbody'}),list=el('div'),status=el('p',{class:'notice',role:'status'}),fields={};
  box.append(el('h2',{},'Assessment profile and competency mapping'));
@@ -851,6 +1052,17 @@ function editCompetencies(){
   }else{state.linkedAssessment={id:prior.id||'manual-'+crypto.randomUUID(),manual:true,total:state.data.itemCount,...meta,rows:m.rows};state.bloomMap=m.bloom;}
   state.competencyMap=m.map;invalidateAnalysis();scheduleWorkspaceSave();renderImport();void refreshAssessmentOptions();dialog.close();
  }catch(e){status.textContent=e.message;}};
+ if(mode==='column'){
+  box.firstChild.textContent='Competencies and mapped items';
+  for(const v of Object.values(fields))v.parentNode.style.display='none';
+  if(Number.isInteger(index)&&list.children[index]){
+   plus.hidden=true;
+   Array.from(list.children).forEach((n,i)=>{
+    if(i!==index)n.style.display='none';
+    n.querySelector('button').hidden=true;
+   });
+  }
+ }
  box.append(list,plus,status,save,cancel);dialog.append(box);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function sectionRecords(){return [currentSection(),...state.attachedSections];}
@@ -1330,7 +1542,7 @@ async function openReportDialog(editingPlan=false){
  }
  dialog.append(body);document.body.append(dialog);syncReportTheme();let themeObserver=null;try{themeObserver=new MutationObserver(syncReportTheme);themeObserver.observe(window.parent.document.body,{attributes:true,attributeFilter:['data-theme']});}catch{}planToggle.open=editingPlan;dialog.showModal();guard(regenerate);requestAnimationFrame(()=>formalScale==null?fitPreview():setPreviewScale(formalScale));dialog.addEventListener('close',()=>themeObserver?.disconnect(),{once:true});
 }
-async function openAnalysisSettings(){
+async function openAnalysisSettings(focus,person){
  const globalMode=!state.data,generation=workspaceGeneration,globalDefaults=await initialReportDefaults();if(generation!==workspaceGeneration)return;
  const old=globalMode?globalDefaults:{...globalDefaults,...state.reportSettings},linked=!globalMode&&state.linkedAssessment&&!state.linkedAssessment.manual?state.linkedAssessment:null,reportOverrides=globalMode?{}:(state.reportSettings||{}),priorOverrides=new Set(Array.isArray(reportOverrides.localOverrides)?reportOverrides.localOverrides:[]);
  const dialog=el('dialog',{class:'ib-report-dialog ib-analysis-settings','aria-label':'Item Analysis settings'}),body=el('div',{class:'dialogbody'}),status=el('p',{class:'notice',role:'status'}),grid=el('div',{class:'ib-report-fields'}),fields={},signs=el('div',{class:'ib-report-fields'}),out=el('div',{class:'ib-report-fields'}),save=el('button',{type:'button',class:'primary'},globalMode?'Save defaults':'Save settings'),close=el('button',{type:'button',class:'light'},'Close');
@@ -1419,6 +1631,31 @@ async function openAnalysisSettings(){
   else{const passing=numeric(passInput,0,100);const changed=passing!==state.threshold||adjusted!==state.groupSizeOverride||JSON.stringify(statisticalProfile)!==JSON.stringify(state.statisticalProfile);state.threshold=passing;$('passThreshold').value=String(passing);state.reportSettings=next;state.statisticalProfile=statisticalProfile;state.groupSizeOverride=adjusted;if(changed&&refreshOpenReport){state.analysis=computeScope();renderAnalysis();}else if(!refreshOpenReport){invalidateAnalysis();}scheduleWorkspaceSave();save.disabled=true;const ok=await flushWorkspace();if(ok&&refreshOpenReport)await refreshOpenReport();status.textContent=ok?'Settings saved.'+(changed&&!refreshOpenReport?' The report updates automatically.':''):'Save failed. Retry before closing.';save.disabled=false;if(!ok)return false;}
   editsPending=false;return true;
  }catch(e){status.textContent=e.message;save.disabled=false;return false;}}
+ if(typeof focus==='string'&&!globalMode){
+  const keep=new Set([body.firstChild]);
+  const include=node=>{while(node&&node.parentElement!==body)node=node.parentElement;if(node)keep.add(node)};
+  if(focus==='threshold'){
+   [passInput,usePassing,goalInput].forEach(include);body.firstChild.textContent='Passing and intervention targets';
+  }else if(['profile','difficulty','proficiency','discrimination','mastery'].includes(focus)){
+   include(profileSelect);include(cutoffGrid);
+   if(focus==='discrimination'){include(override);include(groupPreview)}
+   body.firstChild.textContent=focus==='profile'?'Interpretation preset':focus[0].toUpperCase()+focus.slice(1)+' settings';
+   const filterBands=()=>{
+    for(const label of cutoffGrid.children)label.hidden=focus!=='profile'&&!label.textContent.toLowerCase().startsWith(focus);
+   };
+   filterBands();profileSelect.addEventListener('change',filterBands);
+  }else if(focus==='sign'){
+   include(signs);body.firstChild.textContent='Signatory';
+   const cards=[...signs.children],match=cards.find(c=>c.querySelectorAll('input')[1].value.trim()===person?.trim());
+   if(match)for(const c of cards)c.hidden=c!==match;
+  }else if(fields[focus]){
+   const field=fields[focus],wrap=field.closest('.ib-settings-signature')||field.parentElement;
+   include(wrap);body.firstChild.textContent=field.getAttribute('aria-label');
+   for(const sibling of wrap.parentElement.children)if(sibling!==wrap)sibling.hidden=true;
+  }
+  if(keep.size>1)for(const n of body.children)if(!keep.has(n))n.hidden=true;
+  dialog.classList.add('columnSettings');
+ }
  body.append(status,save,close);dialog.append(body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
 $('openReports').addEventListener('click',()=>void openReportDialog());

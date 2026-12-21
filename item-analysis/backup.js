@@ -24,7 +24,7 @@
   keys(s.key,n,'edited key');keys(s.originalKey,n,'original key');array(s.points,n,'edited points',p=>Number.isFinite(p)&&p>=0);
   s.modes??=Array(n).fill('any');array(s.modes,n,'scoring modes',m=>['any','all'].includes(m));
   if(!integer(s.choiceCount,2,10))fail('choice count');
-  for(const [k,value,min,max] of [['threshold',70,0,100],['groupPercent',27,1,50]]){s[k]??=value;if(!Number.isFinite(s[k])||s[k]<min||s[k]>max)fail(k);}
+  for(const [k,value,min,max] of [['threshold',75,0,100],['groupPercent',27,1,50]]){s[k]??=value;if(!Number.isFinite(s[k])||s[k]<min||s[k]>max)fail(k);}
   const aggregate=['aggregate','option-counts'].includes(d.entryMode);
   if(!Array.isArray(d.learners)||d.learners.length!==(aggregate?0:count))fail('learner count');
   const ids=new Set();for(const l of d.learners){if(!object(l)||!text(l.id)||ids.has(l.id)||!text(l.name)||!text(l.roster))fail('learner identity');ids.add(l.id);array(l.answers,n,'learner responses',text);}

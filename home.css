@@ -118,3 +118,9 @@ body[data-theme=dark] #ibHome .ibRecent,body[data-theme=dark] #ibStorage,body[da
  #ibHome .ibName{font-size:13px!important;white-space:normal;overflow-wrap:anywhere}
  }
 }
+
+@media screen{
+ body[data-theme] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:#6b281c!important;text-shadow:0 1px 3px #fff9}
+ body[data-theme=dark] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:#ffc3b3!important;text-shadow:0 1px 3px #321009}
+ #ibHome :is(#openTos,#openAnalysis){display:grid;place-items:center;width:40px;min-width:40px;padding:0}
+}

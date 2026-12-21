@@ -37,6 +37,38 @@
  function group(title,...controls){
   const g=make('div','deskGroup');g.append(make('div','deskLabel',title),...controls);return g;
  }
+ function fold(title,...controls){
+  const key=(body.classList.contains('analysisDesk')?'analysis.':'tos.')+title;
+  const section=make('details','deskFold'),summary=make('summary','deskLabel',title);
+  section.open=read('folds')[key]!==false;
+  section.append(summary,...controls);
+  section.ontoggle=()=>write('folds',{[key]:section.open});
+  return section;
+ }
+ // Keep native cancel handlers, validation and unsaved-change prompts intact.
+ function decorate(dialog){
+  if(!dialog.open||dialog.querySelector('.popupX'))return;
+  let x=dialog.querySelector('.dialoghead .close');
+  if(!x){
+   x=button('×',()=>{
+    if(dialog.requestClose)dialog.requestClose();
+    else if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
+   });
+   dialog.append(x);
+  }
+  x.classList.add('popupX');x.setAttribute('aria-label','Close');x.title='Close';
+ }
+ new MutationObserver(changes=>{
+  for(const change of changes)if(change.target.matches('dialog[open]'))decorate(change.target);
+ }).observe(body,{subtree:true,attributes:true,attributeFilter:['open']});
+ for(const id of ['helpClose','analysisClose']){
+  const b=$(id);if(b){b.classList.add('popupX');b.textContent='×';b.setAttribute('aria-label','Close')}
+ }
+ for(const id of ['fileActionCancel','saveConflictCancel','leaveCancel']){
+  const cancel=$(id);if(!cancel)continue;
+  const x=button('×',()=>cancel.click());x.className='popupX';x.setAttribute('aria-label','Close');
+  cancel.closest('form,[role="dialog"]').append(x);
+ }
  function panel(nav){
   const shield=button('Close menu',()=>show(false));shield.className='deskShield';body.append(shield);
   nav.classList.add('deskNav');nav.id='deskNav';
@@ -136,12 +168,13 @@
   applyGlass();
   const nav=document.querySelector('.stepbar'),tools=$('tosTools');
   const api=panel(nav),zoom=document.querySelector('.zoom-controls');
-  const exportTools=group('Output',$('printPDF'),$('exportCSV'),$('openAnswerSheet'));
+  const exportTools=fold('Output',$('printPDF'),$('exportCSV'),$('openAnswerSheet'));
   exportTools.classList.add('tosOutput');
   const file=group('File',$('historyActions'),$('editorSave'),$('editorSaveAs'),$('nextStep'));
   const workspace=tools.querySelector('[data-screen="4"]');
   tools.prepend(make('div','deskLabel','Workspace'));
-  workspace.after($('switchEdit'),$('tosLock'),hints(),make('div','deskLabel','Edit assessment'));
+  const edit=fold('Edit assessment',...Array.from(tools.querySelectorAll('button')).filter(b=>b!==workspace));
+  workspace.after($('switchEdit'),$('tosLock'),hints(),edit);
 
   const scroll=make('div','deskScroll');
   scroll.append(tools,exportTools);nav.append(scroll,file);
@@ -173,7 +206,9 @@
   body.prepend(nav);const api=panel(nav);
   const info=$('analysisFileBar'),out=group('File & output',info,$('openReports'));
   const scroll=make('div','deskScroll');
-  scroll.append(group('Data & setup',commands),group('Reports',reports,hints()));nav.append(scroll,out);
+  const workspace=group('Workspace',$('tab-analysis'),hints());
+  reports.querySelector('.step-row').remove();
+  scroll.append(workspace,fold('Data & setup',commands),fold('Reports',reports));nav.append(scroll,out);
   const snap=$('snapshotLabel');commands.append(snap);
   snap.tabIndex=0;snap.setAttribute('role','button');snap.title='Show or hide snapshot details';
   snap.onclick=()=>snap.setAttribute('aria-expanded',String(snap.classList.toggle('expanded')));

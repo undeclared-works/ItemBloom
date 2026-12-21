@@ -62,8 +62,8 @@ function tosRemember(){
    const d=e('dialog',undefined,'tosDialog');
    d.setAttribute('aria-label',title);
    const h=e('div',undefined,'tosLine');
-   const close=makeBtn('Close',()=>d.close(),'btn ghost compact');
-   h.append(e('h2',title),close);d.append(h);
+   const close=makeBtn('×',()=>d.close(),'btn popupX');
+   close.setAttribute('aria-label','Close');h.append(e('h2',title),close);d.append(h);
    document.body.append(d);d.onclose=()=>d.remove();return d;
  }
  function allocation(rows){
