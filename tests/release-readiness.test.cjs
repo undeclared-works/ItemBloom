@@ -32,7 +32,7 @@ test('subpath install includes all scripts, styles and icons, keeps unrelated ca
  await fire('install');await fire('activate');
  assert.deepEqual(removed,['itembloom-tos-shell-old']);
  for(const page of ['index.html','item-analysis/index.html']){
-  assert.match(read(page),/beta\.20-dev/);
+  assert.match(read(page),/beta\.21-rc\.1/);
   for(const [,file] of read(page).matchAll(/(?:src|href)="([^"]+\.(?:css|js|png|jpg))"/g))
    assert.ok(cached.has(new URL(file,scope+page).href),file);
  }

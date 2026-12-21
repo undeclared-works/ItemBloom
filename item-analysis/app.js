@@ -816,6 +816,9 @@ function sectionColumn(){
 $('livePaper').onload=()=>{
  const doc=paperView.contentDocument;
  if(!doc?.body||paperView.hidden||Number(doc.querySelector('meta[name=render-id]')?.content)!==epoch)return;
+ // Paginate from the parent so the preview can keep its script-free policy.
+ const {landscape,bundle}=paperView.pendingOutput;
+ reports.paginateReports(landscape?297:210,landscape?210:297,bundle.meta.repeatTableHeadings===true,doc);
  setOutput(paperView.pendingOutput);
  zoomPaper(liveScale);
  const shown='final';
@@ -875,11 +878,11 @@ $('livePaper').onload=()=>{
    const rows=Array.from(table.tBodies[0].rows);
    if(id==='intervention'){
     const priorities=()=>planColumn('baseline','Intervention priorities');
-    for(const cell of table.tHead.rows[0].cells)edit(cell,'Intervention priorities',priorities);
+    for(const cell of table.tHead?.rows[0]?.cells||[])edit(cell,'Intervention priorities',priorities);
     for(const row of rows){
      edit(row.cells[0],'Review competencies and items',priorities);
      const block=Array.from(row.cells).slice(1);
-     const open=()=>planColumn('row','Intervention details',row.sectionRowIndex);
+     const open=()=>planColumn('row','Intervention details',Number(row.dataset.sourceRow??row.sectionRowIndex));
      for(const cell of block){
       edit(cell,'Edit intervention details',open);
       cell.classList.add('rowEdit');

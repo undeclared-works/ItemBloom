@@ -221,8 +221,7 @@ function htmlTable(t,repeat){
  const head='<thead><tr>'+t.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead>';
  return '<table class="'+esc(t.layout||'')+'"'+(t.method?' data-scale="'+esc(t.method)+'"':'')+'>'+head+'<tbody>'+rows+'</tbody></table>';
 }
-function paginateReports(pageWidth, pageHeight, repeatHeadings) {
- const doc = document;
+function paginateReports(pageWidth, pageHeight, repeatHeadings, doc = document) {
  const body = doc.body;
  body.classList.add('measuring-reports');
  body.style.setProperty('--paper-width', pageWidth + 'mm');
@@ -240,7 +239,7 @@ function paginateReports(pageWidth, pageHeight, repeatHeadings) {
    report.before(page);
   }
   function fits() {
-   const limit = parseFloat(getComputedStyle(page).maxBlockSize);
+   const limit = parseFloat(doc.defaultView.getComputedStyle(page).maxBlockSize);
    page.style.maxBlockSize = 'none';
    const height = page.getBoundingClientRect().height;
    page.style.removeProperty('max-block-size');
@@ -254,19 +253,47 @@ function paginateReports(pageWidth, pageHeight, repeatHeadings) {
    const table = block.matches('section') && block.querySelector(':scope > table');
    if (!table || !table.tBodies[0]?.rows.length) {
     if (hasContent && !block.matches('header, .meta-six')) {
+     const previous=block.previousElementSibling;
      startPage(true);
      page.append(block);
+     // Keep the last part of the report with signatures whenever space allows.
+     if (block.matches('.signatures') && previous?.matches('aside,section')) {
+      const prior=previous.parentElement;
+      page.prepend(previous);
+      if (!fits()) {
+       prior.append(previous);
+       const source=previous.querySelector(':scope > table');
+       const body=source?.tBodies[0];
+       if (body?.rows.length>1 && !source.matches('.metric-grid')) {
+        const part=previous.cloneNode(false), tail=source.cloneNode(false);
+        if (source.tHead) tail.append(source.tHead.cloneNode(true));
+        const end=tail.createTBody();
+        part.append(tail);page.prepend(part);
+        while (body.rows.length>1 && end.rows.length<3) {
+         const last=body.rows[body.rows.length-1];
+         end.prepend(last);
+         if (!fits()) {body.append(last);break;}
+        }
+        if (!end.rows.length) part.remove();
+       }
+      }
+     }
     }
     continue;
    }
    block.remove();
    const rows = [...table.tBodies[0].rows];
+   rows.forEach((row,index)=>row.dataset.sourceRow=index);
    let section, rowGroup;
    function startTable(continuation) {
     section = block.cloneNode(!continuation);
     const fragment = continuation ? table.cloneNode(false) : section.querySelector(':scope > table');
     if (continuation) {
-     if (repeatHeadings && table.tHead) fragment.append(table.tHead.cloneNode(true));
+     if (table.tHead) {
+      const head=table.tHead.cloneNode(true);
+      head.hidden=!repeatHeadings;
+      fragment.append(head);
+     }
      fragment.createTBody();
      section.append(fragment);
     }
@@ -304,7 +331,7 @@ function html(bundle,{landscape=false,preview=false}={}){
   return '<article data-report="'+esc(r.id)+'" class="report '+(reportHeader?'has-school-header ':'no-header ')+(r.layout==='final-summary'?'final-summary':'')+(r.layout==='final-mastery'?' final-mastery':'')+'">'+reportHeader+reportMeta+parts+(!legendsPlaced?legend():'')+(m.includeNotes&&r.notes.length?'<aside><h2>Notes and interpretation</h2>'+r.notes.map(n=>'<p>'+lines(n)+'</p>').join('')+'</aside>':'')+(!signed&&!r.omitSignatures?signature():'')+'</article>';
  }).join('');
  const previewCSS=preview?'@media screen{.preview-mode{width:'+(landscape?'297mm':'210mm')+';margin:0;background:#dce7ef;padding:0 0 8mm}.preview-mode .report{width:'+(landscape?'297mm':'210mm')+';min-height:'+(landscape?'210mm':'297mm')+';max-width:none;margin:0 0 8mm;padding:7.62mm 12.7mm 12.7mm;background:#fff;color:#151515;box-shadow:0 5px 22px rgba(19,42,58,.22);overflow:visible}.preview-mode .report+.report{break-before:auto;page-break-before:auto}.preview-mode .report.no-header{padding-top:31.75mm}.preview-mode .report:empty:after{content:"Select one or more reports to see the printable pages.";display:block;color:#526576;text-align:center;padding-top:45mm;font:11pt Arial,sans-serif}}':'';
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ItemBloom Formal Reports</title><style>table.strategic-plan{table-layout:fixed;width:100%}table.strategic-plan :is(td,th){font-size:8pt;overflow-wrap:anywhere;vertical-align:top;padding:3px}table.strategic-plan th:first-child{width:14%}table.strategic-plan th:nth-child(6){width:19%}table.strategic-plan th:last-child{width:13%}@page school-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:7.62mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}@page no-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:31.75mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}*{box-sizing:border-box}body{margin:0;color:#151515;background:white;font:9pt Arial,sans-serif;line-height:1.2}.report{page:school-header;max-width:100%;padding:0}.report.no-header{page:no-header}.report+.report{break-before:page;page-break-before:always}header{text-align:center;margin:0 0 4px}.school-logo{width:auto;height:42px;max-width:62px;object-fit:contain;display:block;margin:0 auto 3px}.agency{font:600 11px/1.12 Arial,sans-serif}.agency-republic,.agency-department{font:400 16px/1.08 "Old English Text MT","UnifrakturCook","Cloister Black",Georgia,serif;letter-spacing:-.5px}.agency-department{font-size:18px}.agency-region{font:700 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-division{font:400 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-school{font:700 14px/1.1 Arial,sans-serif;margin-top:4px}.agency-town{font:400 11px/1.2 Arial,sans-serif;margin-top:3px}.assessment{font-weight:600;margin:0;min-height:10px}h1{font-size:14pt;text-transform:uppercase;margin:13px 0 1px}h2{font-size:9.5pt;margin:8px 0 4px;break-after:avoid;page-break-after:avoid}.assessment{font-weight:600;margin:0;min-height:10px}p{margin:2px 0}table{border-collapse:collapse;width:100%;table-layout:auto;margin:4px 0 9px;font-size:8pt}th,td{border:1px solid #555;text-align:left;vertical-align:top;padding:2px 3px;overflow-wrap:anywhere}th{background:#eee;font-weight:700}td:first-child{font-weight:500}thead{display:'+(m.repeatTableHeadings?'table-header-group':'table-row-group')+'}tr{break-inside:avoid;page-break-inside:avoid}.meta-six{table-layout:fixed;font-size:8pt;margin:3px 0 5px}.meta-six th,.meta-six td{border:0;border-bottom:1px solid #bbb;padding:2px 4px;vertical-align:top}.meta-six th{width:12%;background:white;font-weight:700}.meta-six td{width:21.333%;overflow-wrap:anywhere}.metric-grid{table-layout:fixed}.metric-grid td:nth-child(odd){font-weight:700;background:#f5f5f5;width:13%}.metric-grid td:nth-child(even){width:12%}.proficiency-distribution,.competency-distribution{table-layout:fixed;text-align:center}.proficiency-distribution th,.competency-distribution th{text-align:center;font-size:7pt;line-height:1.05;overflow-wrap:anywhere}.proficiency-distribution td,.competency-distribution td{text-align:center}.proficiency-distribution td:first-child,.competency-distribution td:first-child{font-weight:700;text-align:left}.competency-distribution th:first-child{width:9%}.competency-distribution th:not(:first-child){width:11.375%}.final-summary section{break-inside:auto}.final-summary .signatures{margin:4px 0 5px}.final-summary section:has(.metric-grid){break-inside:avoid}.final-mastery .signatures{margin-top:24px}.legend,aside{font-size:7.5pt;line-height:1.2}.legend h2,aside h2{margin:4px 0 2px}.signatures{width:100%;table-layout:fixed;margin:12px 0 8px;break-inside:avoid!important;page-break-inside:avoid!important}.signatures tbody,.signatures tr,.signatures td{break-inside:avoid!important;page-break-inside:avoid!important}.signatures td{text-align:center;border:0;padding:2px 5px;overflow-wrap:anywhere;vertical-align:top;font:11px Arial,sans-serif}.signatures b{display:block;border:0;margin:28px 0 2px;font-size:11px}.signatures span{display:block;font-size:10px}.signatures span:first-child{font-style:italic;color:#666}@media print{body{print-color-adjust:economy;-webkit-print-color-adjust:economy}th,.metric-grid td:nth-child(odd){background:#eee}}'+previewCSS+'.report{display:flow-root}.measuring-reports .report{width:calc(var(--paper-width) - 25.4mm);min-height:0;padding:0;max-block-size:calc(var(--paper-height) - 20.32mm)}.measuring-reports .report.no-header{padding:0;max-block-size:calc(var(--paper-height) - 44.45mm)}</style></head><body class="'+(preview?'preview-mode':'')+'">'+(preview&&!bundle.reports.length?'<article class="report"></article>':'')+content+'<script>('+paginateReports.toString()+')('+(landscape?'297,210':'210,297')+','+(m.repeatTableHeadings===true)+')</script></body></html>';
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ItemBloom Formal Reports</title><style>table.strategic-plan{table-layout:fixed;width:100%}table.strategic-plan :is(td,th){font-size:8pt;overflow-wrap:anywhere;vertical-align:top;padding:3px}table.strategic-plan th:first-child{width:14%}table.strategic-plan th:nth-child(6){width:19%}table.strategic-plan th:last-child{width:13%}@page school-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:7.62mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}@page no-header{size:A4 '+(landscape?'landscape':'portrait')+';margin:31.75mm 12.7mm 12.7mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-center{content:""}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;text-align:right}}*{box-sizing:border-box}body{margin:0;color:#151515;background:white;font:9pt Arial,sans-serif;line-height:1.2}.report{page:school-header;max-width:100%;padding:0}.report.no-header{page:no-header}.report+.report{break-before:page;page-break-before:always}header{text-align:center;margin:0 0 4px}.school-logo{width:auto;height:42px;max-width:62px;object-fit:contain;display:block;margin:0 auto 3px}.agency{font:600 11px/1.12 Arial,sans-serif}.agency-republic,.agency-department{font:400 16px/1.08 "Old English Text MT","UnifrakturCook","Cloister Black",Georgia,serif;letter-spacing:-.5px}.agency-department{font-size:18px}.agency-region{font:700 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-division{font:400 10px/1.2 Arial,sans-serif;margin-top:3px}.agency-school{font:700 14px/1.1 Arial,sans-serif;margin-top:4px}.agency-town{font:400 11px/1.2 Arial,sans-serif;margin-top:3px}.assessment{font-weight:600;margin:0;min-height:10px}h1{font-size:14pt;text-transform:uppercase;margin:13px 0 1px}h2{font-size:9.5pt;margin:8px 0 4px;break-after:avoid;page-break-after:avoid}.assessment{font-weight:600;margin:0;min-height:10px}p{margin:2px 0}table{border-collapse:collapse;width:100%;table-layout:auto;margin:4px 0 9px;font-size:8pt}th,td{border:1px solid #555;text-align:left;vertical-align:top;padding:2px 3px;overflow-wrap:anywhere}th{background:#eee;font-weight:700}td:first-child{font-weight:500}thead{display:'+(m.repeatTableHeadings?'table-header-group':'table-row-group')+'}tr{break-inside:avoid;page-break-inside:avoid}.meta-six{table-layout:fixed;font-size:8pt;margin:3px 0 5px}.meta-six th,.meta-six td{border:0;border-bottom:1px solid #bbb;padding:2px 4px;vertical-align:top}.meta-six th{width:12%;background:white;font-weight:700}.meta-six td{width:21.333%;overflow-wrap:anywhere}.metric-grid{table-layout:fixed}.metric-grid td:nth-child(odd){font-weight:700;background:#f5f5f5;width:13%}.metric-grid td:nth-child(even){width:12%}.proficiency-distribution,.competency-distribution{table-layout:fixed;text-align:center}.proficiency-distribution th,.competency-distribution th{text-align:center;font-size:7pt;line-height:1.05;overflow-wrap:anywhere}.proficiency-distribution td,.competency-distribution td{text-align:center}.proficiency-distribution td:first-child,.competency-distribution td:first-child{font-weight:700;text-align:left}.competency-distribution th:first-child{width:9%}.competency-distribution th:not(:first-child){width:11.375%}.final-summary section{break-inside:auto}.final-summary .signatures{margin:4px 0 5px}.final-summary section:has(.metric-grid){break-inside:avoid}.final-mastery .signatures{margin-top:24px}.legend,aside{font-size:7.5pt;line-height:1.2}.legend h2,aside h2{margin:4px 0 2px}.signatures{width:100%;table-layout:fixed;margin:12px 0 8px;break-inside:avoid!important;page-break-inside:avoid!important}.signatures tbody,.signatures tr,.signatures td{break-inside:avoid!important;page-break-inside:avoid!important}.signatures td{text-align:center;border:0;padding:2px 5px;overflow-wrap:anywhere;vertical-align:top;font:11px Arial,sans-serif}.signatures b{display:block;border:0;margin:28px 0 2px;font-size:11px}.signatures span{display:block;font-size:10px}.signatures span:first-child{font-style:italic;color:#666}@media print{body{print-color-adjust:economy;-webkit-print-color-adjust:economy}th,.metric-grid td:nth-child(odd){background:#eee}}'+previewCSS+'.report thead[hidden]{display:none!important}.report{display:flow-root}.measuring-reports .report{width:calc(var(--paper-width) - 25.4mm);min-height:0;padding:0;max-block-size:calc(var(--paper-height) - 20.32mm)}.measuring-reports .report.no-header{padding:0;max-block-size:calc(var(--paper-height) - 44.45mm)}</style></head><body class="'+(preview?'preview-mode':'')+'">'+(preview&&!bundle.reports.length?'<article class="report"></article>':'')+content+(preview?'':'<script>('+paginateReports.toString()+')('+(landscape?'297,210':'210,297')+','+(m.repeatTableHeadings===true)+')</script>')+'</body></html>';
 }
-return {hasUnequalWeights,reportMastery,reportMasteryBand,titles,order,available,metadata,headerValues,planHeader,signatures,validLogo,interventionPlan,build,html,esc,cellKind,formatCell,reportFields,competencyDistribution,legacyCompetencyLevel};
+return {paginateReports,hasUnequalWeights,reportMastery,reportMasteryBand,titles,order,available,metadata,headerValues,planHeader,signatures,validLogo,interventionPlan,build,html,esc,cellKind,formatCell,reportFields,competencyDistribution,legacyCompetencyLevel};
 });

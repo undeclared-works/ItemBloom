@@ -129,6 +129,7 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  fill($('tosDate'),'2026-12-20')
  page(3)
  fill($('hdr-preparedName'),'Teacher A')
+ for(const [i,n] of ['checked','recommended','approved'].entries())fill($('hdr-'+n+'Name'),'Person '+(i+2))
  page(4)
  ok($('pExam').textContent.includes('Assessment 2')&&matrix===JSON.stringify(state.draftMatrix)&&result,'title date signatures')
  $('tosBody').querySelector('.tosPencil').click()
@@ -145,6 +146,7 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  ok(!$('tosBody').rows.length&&!result,'delete final competency')
  $('undoAction').click();$('undoAction').click()
  ok(result&&state.rows.length===2,'restore last row')
+ ok(state.header.approvedName==='Person 4'&&state.header.recommendedName==='Person 3','undo preserves signatures')
  page(2)
  fill($('aiPaste'),'{"placements":[],"notes":[]}')
  $('applyPaste').click()
@@ -232,6 +234,11 @@ const fill=(el,v)=>{el.value=v; for(const type of ['input','change'])el.dispatch
  await checkPlan()
  await delay(280)
  const iaNav=get('deskNav'),paper=get('livePaper'),slider=frame().document.querySelector('[aria-label="Report zoom"]')
+ const reports=paper.contentDocument
+ ok(reports.querySelector('article[data-paginated]')&&!reports.querySelector('script'),'script-free pagination')
+ const signs=reports.querySelector('article[data-report="mastery"] .signatures')
+ ok(signs?.querySelectorAll('td').length===4&&signs.textContent.includes('Person 4'),'four linked signatories')
+ ok(!reports.querySelector('article > .signatures:only-child'),'no detached signatures')
  ok(iaNav.contains(get('openReports'))&&iaNav.contains(get('saveDocument')),'analysis commands')
  ok(paper.clientHeight>=innerHeight*.85,'analysis height '+paper.clientHeight)
  for(const b of frame().document.querySelectorAll('.deskStatus button')){

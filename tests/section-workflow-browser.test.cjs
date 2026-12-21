@@ -20,7 +20,7 @@ test('create, edit, select, pool and reopen a managed correct-count section',{ti
  await frame.locator('#manualSetupForm button[type=submit]').click();await frame.locator('#analysisSections').fill('Sapphire');await frame.locator('#analysisSections').press('Tab');
  for(let j=1;j<=3;j++)await frame.getByLabel('Number correct for question '+j,{exact:true}).fill('2');
  await frame.locator('#addSection').click();let editor=frame.locator('dialog.ib-section-editor[open]');
- assert.deepEqual(await frame.locator('.tabs .step-row button').allTextContents(),['Item Analysis','Performance & Mastery','Intervention Plan']);
+ assert.match(await frame.locator('#tab-analysis').textContent(),/My Reports/);
  const drop=editor.locator('.ib-section-drop');
  for(const [filename,content] of [
   ['EvalBee.csv','Name,Q1,Q2,Q3\nLearner A,A,B,C'],
