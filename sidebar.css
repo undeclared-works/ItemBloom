@@ -203,3 +203,13 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
  .columnDialog .planCard{padding:8px}
  .columnDialog:has(.planRow){width:min(660px,94vw)}
 }
+
+@media screen{
+ dialog.learnerList{width:min(760px,94vw);max-height:90dvh;border-radius:14px}
+ .learnerList .learnerScroll{max-height:55dvh;overflow:auto}
+ .learnerList table{width:100%;table-layout:auto;border-collapse:collapse;font-size:14px}
+ .learnerList :is(td,th){padding:8px;text-align:left;white-space:nowrap}
+ .learnerList th{position:sticky;top:0;background:var(--soft,#e4f1ff)}
+ .learnerList td:nth-last-child(-n+2){text-align:right;font-variant-numeric:tabular-nums}
+}
+@media print{dialog.learnerList{display:none!important}}

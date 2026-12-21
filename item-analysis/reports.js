@@ -21,12 +21,12 @@ function itemNums(map,items,index){return items.filter(i=>i.p!==null&&map[i.item
 function table(headers,rows){return {headers,rows};}
 function doc(id,parts,notes=[],legends=[]){return {id,title:titles[id],parts,notes,legends};}
 function section(title,table,paragraphs=[]){return {title,table,paragraphs};}
-function cellKind(header,row,j){const h=String(header||''),k=j===1&&h==='Result'?String(row[0]||''):'';
+function cellKind(header,row,j){const h=String(header||''),k=j%2===1&&h==='Result'?String(row[j-1]||''):'';
  if(['Percentage','Current %','Legacy GADGET %'].includes(String(row?.[0]||''))&&j>0)return 'percent';
  if(h==='pᵢqᵢ'||['∑pᵢqᵢ','Binary-score population variance (σ²)'].includes(k))return 'six';
  if(['DL','Di','Corrected r_pb','Option Di','pᵢ','qᵢ'].includes(h)||k==='KR-20')return 'four';
  if(['Upper correct','Lower correct'].includes(h))return 'effective';
- if(['Response %','Weighted mastery','Selection %','Frequency','Percentage','MPS','Current %','Legacy GADGET %'].includes(h)||['Mean percentage score (MPS)','Participation rate','Criterion threshold','Percentage meeting criterion'].includes(k))return 'percent';
+ if(['Response %','Weighted mastery','Selection %','Frequency','Percentage','MPS','Current %','Legacy GADGET %'].includes(h)||['Mean percentage score (MPS)','Participation rate','Passing threshold','Passing rate'].includes(k))return 'percent';
  return '';
 }
 function formatCell(v,header,row,j){const kind=cellKind(header,row,j);return finite(v)?['Percentage','Current %','Legacy GADGET %'].includes(String(row?.[0]||''))&&j>0?pct(v):kind==='four'?v.toFixed(4):kind==='six'?v.toFixed(6):kind==='effective'&&!Number.isInteger(v)?v.toFixed(4):kind==='percent'?pct(v):String(v):String(v??'');}
@@ -118,10 +118,21 @@ function build(a,snapshot,settings={},selected=order){
  const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',a.mps],['Class proficiency (MPS)',a.classProficiency]];
  if(meta.enrolled!==undefined)metrics.unshift(['Enrolled learners',meta.enrolled],['Participation rate',a.examineeCount/meta.enrolled*100]);
  if(full)for(const [k,label] of [['median','Median'],['lowest','Lowest score'],['highest','Highest score'],['range','Range'],['variance','Population variance'],['sd','Population standard deviation']])if(finite(a[k]))metrics.push([label,round(a[k])]);
- if(full&&finite(a.passed))metrics.push(['Criterion threshold',a.threshold],['Meeting criterion',a.passed],['Below criterion',a.below],['Percentage meeting criterion',a.passed/a.examineeCount*100]);
+ if(full&&finite(a.passed))metrics.push(['Passing threshold',a.threshold],['Passed',a.passed],['Below threshold',a.below],['Passing rate',a.passed/a.examineeCount*100]);
  const metricRows=[];for(let i=0;i<metrics.length;i+=4)metricRows.push(metrics.slice(i,i+4).flatMap(x=>x).concat(Array(Math.max(0,4-metrics.slice(i,i+4).length)*2).fill('')));
  const performance=[section('Class statistics',{headers:['Measure','Result','Measure','Result','Measure','Result','Measure','Result'],rows:metricRows,layout:'metric-grid'})];
- if(full&&a.proficiencyCounts){const entries=Object.entries(a.proficiencyCounts);performance.push(section('Learner proficiency',{headers:['Measure',...entries.map(([k])=>k)],rows:[['Learners',...entries.map(([,v])=>v)],['Percentage',...entries.map(([,v])=>100*v/a.examineeCount)]],layout:'proficiency-distribution'}));}
+ if(full&&a.proficiencyCounts){
+  const profiles=globalThis.ItemBloomStatProfile;
+  const cuts=[0,...profiles.thresholds(a.profile,'proficiency')];
+  const headers=profiles.labels(a.profile,'proficiency').map((name,i)=>{
+   const range=i+1<cuts.length?cuts[i]+'–<'+cuts[i+1]+'%':cuts[i]===100?'100%':cuts[i]+'–100%';
+   return name+' ('+range+')';
+  }).reverse();
+  const counts=profiles.labels(a.profile,'proficiency').reverse().map(k=>a.proficiencyCounts[k]);
+  performance.push(section('Learner proficiency',{headers:['Measure',...headers],rows:[
+   ['Learners',...counts],['Percentage',...counts.map(v=>100*v/a.examineeCount)]
+  ],layout:'proficiency-distribution'}));
+ }
  add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS'+(full?'; learner levels use individual scores.':'.')+' '+interpretation.proficiency,(full?'Criterion threshold is separate from proficiency. ':'')+proficiencyBasis+'.',...notesSmall]));
  if(avail.mastery.available){
   const all=rankMastery(cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index));

@@ -91,7 +91,7 @@
     const column = (key) => normalized.indexOf(norm(key));
     const firstCol = column('FirstName'), lastCol = column('LastName');
     const studentCol = column('StudentID'), customCol = column('CustomID');
-    const earnedCol = column('Earned Points');
+    const earnedCol = column('Earned Points'),sectionCol=normalized.findIndex(h=>/^(quizclass|section|class)$/i.test(h));
     const warnings = [], learners = [], seenRoster = new Set();
     let invalid=0, blank=0, multi=0, nameless=0, anonymousRoster=0, skipped=0, sourceScoreDiff=0;
     const allKeys = blocks.map(()=>new Set());
@@ -131,7 +131,7 @@
       const sourceItemPoints = blocks.map(b=>clean(row[b.points])!==''?Number(row[b.points]):NaN);
       if (Number.isFinite(reportedEarned) && sourceItemPoints.every(Number.isFinite) &&
           Math.abs(sourceItemPoints.reduce((a,b)=>a+b,0)-reportedEarned)>1e-8) sourceScoreDiff++;
-      learners.push({id:`learner-${ri+1}`,roster,name,answers,sourceRow:ri+1,
+      learners.push({id:`learner-${ri+1}`,roster,name,answers,sourceRow:ri+1,section:clean(row[sectionCol]),
         nameMissing:!hasName, reportedEarned:Number.isFinite(reportedEarned)?reportedEarned:null,
         reportedEarnedRaw:rawEarned,
         sourceItemPoints:sourceItemPoints.map(v=>Number.isFinite(v)?v:null),
@@ -368,6 +368,7 @@
     // Learner names and roster numbers are optional in real ZipGrade/EvalBee exports.
     // Never discard a valid response row merely because identifying fields are blank.
     const idCol = normalizedHeaders.findIndex(x => ID_HEADER.test(x));
+    const sectionCol = normalizedHeaders.findIndex(h=>/^(section|class|quizclass)$/i.test(h));
     const warnings = [...selection.warnings];
     const {key,keyRows,keyWarnings,keyConflicts} = extractOfficialKeys(rows,headers,qCols,headerIndex,itemCount);
     warnings.push(...keyWarnings);
@@ -387,7 +388,7 @@
       const ident = rawId==='0'? '' : rawId;
       if(!ident) noRoster++;
       answers.forEach(a=>{if (!a.valid) invalid++; else if (!a.value) blank++; else if (a.multiple) multiple++;});
-      learners.push({ id: `learner-${ri+1}`, roster:ident, name, nameMissing:!actualName, answers: answers.map(a=>a.value), sourceRow:ri+1 });
+      learners.push({ id: `learner-${ri+1}`, roster:ident, section:clean(row[sectionCol]), name, nameMissing:!actualName, answers: answers.map(a=>a.value), sourceRow:ri+1 });
     }
     if (!learners.length) throw new Error('No learner-response rows were found.');
     if (nameless) warnings.push(`${nameless} learner record(s) have no name. Temporary Learner labels were assigned.`);

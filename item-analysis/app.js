@@ -642,6 +642,47 @@ function scoreColumn(title,rows,col,byItem){
   }
  }:null);
 }
+// Keep learner identities out of report HTML, print, Word and Excel.
+function showProficiencyGroup(level,title){
+ const a=state.analysis;
+ if(!a?.proficiency)return;
+ const records=[];
+ let index=0;
+ for(const section of selectedSections()){
+  const primary=section.id===workspaceId;
+  const assigned=primary?state.sectionsText.trim():section.name;
+  for(const learner of section.snapshot.data.learners){
+   const i=index++;
+   if(a.proficiency[i]!==level)continue;
+   const sectionName=assigned||learner.section||state.linkedAssessment?.section||'—';
+   const name=learner.nameMissing?'Learner '+(i+1)+' (unnamed)':learner.name;
+   const roll=learner.roster&&learner.roster!=='0'?learner.roster:'—';
+   records.push([name,roll,sectionName,a.totals[i]+' / '+a.total,decimal(a.pct[i])+'%']);
+  }
+ }
+ if(index!==a.examineeCount||records.length!==a.proficiencyCounts[level]){
+  alert('Results have changed. Reopen My Reports to refresh the list.');return;
+ }
+ const dialog=el('dialog',{class:'learnerList','aria-label':title});
+ const body=el('div',{class:'dialogbody'});
+ body.append(el('h2',{},title),el('p',{class:'subtle'},records.length+' of '+a.examineeCount+' learners · Passing threshold '+a.threshold+'%'));
+ if(records.length){
+  const wrap=el('div',{class:'learnerScroll'}),table=el('table');
+  const head=table.createTHead().insertRow();
+  for(const name of ['Learner','Roll no.','Section','Score','Percentage'])head.append(el('th',{scope:'col'},name));
+  const rows=table.createTBody();
+  for(const record of records){
+   const row=rows.insertRow();
+   for(const value of record)row.insertCell().textContent=value;
+  }
+  wrap.append(table);body.append(wrap);
+  if(records.some(r=>r.includes('—')))body.append(el('p',{class:'subtle'},'— indicates a missing roll number or section.'));
+ }else body.append(el('p',{},'No learners in this range.'));
+ const close=el('button',{type:'button',class:'light'},'Close');
+ close.onclick=()=>dialog.close();body.append(close);
+ dialog.onclose=()=>dialog.remove();
+ dialog.append(body);document.body.append(dialog);dialog.showModal();
+}
 function sectionColumn(){
  const field=el('input',{maxlength:180});field.value=$('analysisSections').value;
  columnDialog('Sections',form=>{
@@ -689,7 +730,7 @@ $('livePaper').onload=()=>{
  
  const metaKeys={'Grade':'grade','Grade Level':'grade','Subject':'subject','Learning Area':'subject','Term':'term','Assessment type':'testType','School year':'schoolYear','School':'school','Teacher':'teacher','School Head':'approvedBy','Interpretation preset':'profile'};
  function metric(title,value){
-  if(/criterion|threshold/i.test(title))return openAnalysisSettings('threshold');
+  if(/criterion|threshold|^passed$|passing rate/i.test(title))return openAnalysisSettings('threshold');
   if(/proficiency|interpretation/i.test(title))return openAnalysisSettings('proficiency');
   if(/target learner/i.test(title))return planColumn('target',title);
   if(/^(Class|Section\(s\))$/.test(title))return sectionColumn();
@@ -729,6 +770,8 @@ $('livePaper').onload=()=>{
     }
     continue;
    }
+   const distribution=id==='performance'&&table.matches('.proficiency-distribution,.compact-table')&&state.analysis.proficiencyCounts;
+   const levels=distribution?parser.profiles.labels(state.analysis.profile,'proficiency').reverse():[];
    const item=['items','reconstruction','distractors'].includes(id);
    for(const head of table.tHead?.rows[0].cells||[]){
     const col=head.cellIndex,title=head.textContent.trim();
@@ -737,6 +780,14 @@ $('livePaper').onload=()=>{
      const row=cell.parentElement;
      const hover=on=>cells.forEach(c=>c.classList.toggle('hotColumn',on));
      cell.onmouseenter=()=>hover(true);cell.onmouseleave=()=>hover(false);
+     if(distribution){
+      if(col===0)edit(cell,'Proficiency settings',()=>openAnalysisSettings('proficiency'));
+      else{
+       edit(cell,'View learners · '+title,()=>showProficiencyGroup(levels[col-1],title));
+       if(cell!==head)cell.tabIndex=-1;
+      }
+      continue;
+     }
      edit(cell,title,()=>{
       const subset=cell===head?rows:[row];
 

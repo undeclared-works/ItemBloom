@@ -1,0 +1,42 @@
+<!doctype html><title>Learner distribution regression</title>
+<output>Testing…</output><iframe width="1100" height="720" src="../item-analysis/index.html?create=1"></iframe>
+<script>
+const frame=document.querySelector('iframe'),out=document.querySelector('output');
+window.onmessage=e=>{
+ if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data.type!=='IB_TOS_BRIDGE_REQUEST')return;
+ e.source.postMessage({type:'IB_TOS_BRIDGE_RESPONSE',requestId:e.data.requestId,ok:true,result:e.data.operation==='list'?[]:null},e.origin);
+};
+frame.onload=async()=>{
+ const w=frame.contentWindow,d=w.document,get=id=>d.getElementById(id);
+ const ok=(condition,msg)=>{if(!condition)throw Error(msg)};
+ async function wait(check,msg){for(let i=0;i<250;i++){if(check())return;await new Promise(r=>setTimeout(r,50))}throw Error(msg)}
+ try{
+  w.confirm=()=>true;
+  const items=Array.from({length:20},(_,j)=>j+1);
+  const csv=[['QuizName','QuizClass','FirstName','LastName','StudentID','CustomID','Earned Points','Possible Points',...items.flatMap(n=>['Stu'+n,'PriKey'+n,'Points'+n,'Mark'+n])],
+   ...[18,15,10,5,4].map((v,i)=>['Demo','Orchid','Example'+i,'Test','0',i===4?'':'00'+i,v,20,...items.flatMap(n=>n<=v?['A','A',1,'C']:['B','A',0,'X'])])].map(r=>r.join(',')).join('\n');
+  get('openImport').click();
+  const dt=new w.DataTransfer();dt.items.add(new w.File([csv],'zipgrade.csv',{type:'text/csv'}));
+  get('fileInput').files=dt.files;get('fileInput').dispatchEvent(new w.Event('change'));
+  await wait(()=>!get('tab-analysis').disabled,'Import '+get('uploadError').textContent);
+  get('tab-analysis').click();
+  const report=()=>get('livePaper').contentDocument;
+  const cells=()=>report().querySelectorAll('.proficiency-distribution th[data-edit]');
+  await wait(()=>cells().length===6,'Clickable headers');
+  ok(!report().body.textContent.includes('Example0'),'Private names in report');
+  for(let i=0;i<5;i++){
+   const target=i===1?report().querySelector('.proficiency-distribution tbody tr').cells[2]:cells()[i+1];
+   target.click();
+   const dialog=d.querySelector('.learnerList[open]');
+   ok(dialog,'Missing dialog');
+   const rows=dialog.querySelectorAll('tbody tr');
+   ok(rows.length===1,'Group size');
+   const values=Array.from(rows[0].cells,c=>c.textContent);
+   ok(values[0].includes('Example'+i)&&values[1]===(i===4?'—':'00'+i)&&values[2]==='Orchid','Learner identity '+i);
+   ok(values[4]===[90,75,50,25,20][i]+'.00%','Score');
+   dialog.close();
+  }
+  out.value='PASS';
+ }catch(e){out.value='FAIL '+e.message}
+};
+</script>
