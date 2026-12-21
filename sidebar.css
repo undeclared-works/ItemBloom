@@ -228,3 +228,17 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
  #deskNav .proficiencyChecks label:not([hidden]){width:100%;white-space:normal;line-height:1.35}
  .proficiencyChecks label input[type=checkbox]{flex:0 0 15px}
 }
+@media screen{
+ dialog.columnDialog:has(.competencyReview){width:min(820px,94vw)}
+ .competencyReview :is(h3,p){margin:0}
+ .competencyReview .planCheck{display:flex;align-items:center;gap:8px;font-weight:600}
+ .competencyReview .planCheck input{width:auto}
+ .competencyReview .evidenceLine{display:grid;grid-template-columns:1fr minmax(9rem,36%);align-items:center;gap:5px;padding:6px 0;border-bottom:1px solid var(--edge,#d5e0e9)}
+ .competencyReview .evidenceLine small{grid-column:1/-1;overflow-wrap:anywhere}
+ .competencyReview .learnerScroll{max-height:35dvh;overflow:auto;margin-top:8px}
+ .competencyReview table{width:100%;font-size:13px;table-layout:auto}
+ .competencyReview :is(td,th){text-align:left;padding:7px;white-space:nowrap}
+ .competencyReview th{position:sticky;top:0;background:var(--soft,#e4f1ff)}
+ .competencyReview button{justify-self:start}
+}
+@media print{dialog:has(.competencyReview){display:none!important}}

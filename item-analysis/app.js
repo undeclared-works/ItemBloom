@@ -576,6 +576,86 @@ function columnDialog(title,render,apply){
  };
  d.append(form);document.body.append(d);d.showModal();
 }
+// Build this view only on request. Learner identities never enter the printable table.
+function reviewCompetency(index){
+ const a=state.analysis,sections=selectedSections(),draft=structuredClone(state.reportSettings);
+ const snapshot={...currentWorkspaceSnapshot(),workspaceId,reportLearnerSections:sections.map(s=>s.snapshot)};
+ const cfg=draft.strategy??={entries:{},reviews:{}};
+ cfg.entries??={};cfg.reviews??={};
+ const compute=()=>reports.interventionPlan(a,snapshot,draft);
+ const original=reports.reportMastery(a,snapshot).rows[index];
+ if(!original)return;
+ columnDialog('Competency review',(form,changed)=>{
+  form.classList.add('competencyReview');
+  form.append(el('h3',{},original.text),el('p',{},'Reported mastery · '+decimal(original.mastery)+'% · '+reports.reportMasteryBand(original)));
+  const items=el('div'),summary=el('div'),people=el('div');
+  const include=el('input',{type:'checkbox'}),label=el('label',{class:'planCheck'});
+  label.append(include,'Include in intervention plan');
+  const auto=el('button',{type:'button',class:'light'},'Use automatic selection');
+  form.append(items,summary,label,auto,people);
+  function refresh(){
+   const plan=compute(),row=plan.all.find(r=>r.index===index);
+   const key='lc:'+row.id;
+   const saveChoice=value=>{
+    if(value==null){if(cfg.entries[key])delete cfg.entries[key].include}
+    else (cfg.entries[key]??={}).include=value;
+    changed();refresh();
+   };
+   include.checked=row.included;
+   include.disabled=!row.usable.length&&!row.included;
+   include.onchange=()=>saveChoice(include.checked);
+   auto.hidden=row.saved.include===undefined;auto.onclick=()=>saveChoice(null);
+   items.replaceChildren();summary.replaceChildren();people.replaceChildren();
+   for(const x of row.evidence){
+    const item=a.perItem[x.number-1],line=el('div',{class:'evidenceLine'});
+    const choice=el('select',{'aria-label':'Review item '+x.number});
+    for(const [v,name] of [['',x.reasons.length?'Needs review':'Use item'],['valid','Confirmed valid'],['exclude','Exclude from evidence'],['review','Flag for review']])choice.append(el('option',{value:v},name));
+    choice.value=x.decision||'';
+    choice.onchange=()=>{
+     if(choice.value)cfg.reviews[x.number]={signature:x.signature,decision:choice.value};
+     else delete cfg.reviews[x.number];
+     changed();refresh();
+    };
+    line.append(el('span',{},'Q'+x.number+' · '+item.difficulty+' · '+decimal(item.p*100)+'% correct'),choice);
+    if(x.stem)line.append(el('small',{},x.stem));
+    if(x.reasons.length||x.pending||x.excluded)line.append(el('small',{class:x.pending?'notice':'subtle'},(x.pending?'Pending review. ':x.excluded?'Excluded. ':'')+x.reasons.join(' ')));
+    items.append(line);
+   }
+   summary.append(el('p',{},row.usable.length?'Intervention evidence · '+row.usable.length+' of '+row.evidence.length+' items · '+decimal(row.mastery)+'%':'No usable items. Review the flagged questions before recommending support.'));
+   if(row.usable.length!==row.evidence.length)summary.append(el('p',{class:'subtle'},'Pending and excluded items do not count toward intervention. Reported scores stay unchanged.'));
+   if(!plan.full){people.append(el('p',{},'Individual responses are required to identify learners and compute their scores.'));return}
+   if(!row.usable.length)return;
+   const eligible=new Set(row.usable.map(x=>x.number));
+   const map=a.perItem.map(x=>eligible.has(x.item)?0:null);
+   const below=new Set(row.recommended),chosen=new Set(row.chosen.map(p=>p.id));
+   people.append(el('h3',{},below.size+' of '+a.examineeCount+' below '+state.threshold+'%'));
+   if(row.mode!=='auto')people.append(el('p',{class:'subtle'},row.target+' · The selected group may differ from learners below the threshold.'));
+   const wrap=el('div',{class:'learnerScroll'}),table=el('table'),head=table.createTHead().insertRow();
+   for(const name of ['Learner','Roll no.','Section','Score','Percentage','Status'])head.append(el('th',{scope:'col'},name));
+   const body=table.createTBody(),records=[];
+   let pos=0;
+   for(const section of sections){
+    const s=section.snapshot;
+    const result=parser.learnerCompetencyEvidence(s.data,s.key,state.points,state.modes,Array(state.data.itemCount).fill(state.choiceCount),[original],map,state.threshold,false,true)[0];
+    const assigned=section.id===workspaceId?state.sectionsText.trim():section.name;
+    s.data.learners.forEach((l,j)=>{
+     const person=plan.people[pos++],score=result.scores[j];
+     const low=below.has(person.id);
+     const status=(low?'Below':'Met')+(row.included&&chosen.has(person.id)?' · Targeted':'');
+     records.push({low,values:[l.nameMissing?'Learner '+pos+' (unnamed)':person.name,l.roster&&l.roster!=='0'?l.roster:'—',assigned||l.section||state.linkedAssessment?.section||'—',score.earned+' / '+score.possible,decimal(score.percent)+'%',status]});
+    });
+   }
+   for(const entry of records.sort((x,y)=>Number(y.low)-Number(x.low))){
+    const tr=body.insertRow();for(const value of entry.values)tr.insertCell().textContent=value;
+   }
+   wrap.append(table);people.append(wrap);
+  }
+  refresh();
+ },()=>{
+  if(a!==state.analysis)throw Error('Results changed. Reopen this competency.');
+  state.reportSettings.strategy=cfg;scheduleWorkspaceSave();void paintReport();
+ });
+}
 function planColumn(field,title,index){
  const draft=structuredClone(state.reportSettings),a=state.analysis;
  const snapshot={...currentWorkspaceSnapshot(),workspaceId,reportLearnerSections:selectedSections().map(s=>s.snapshot)};
@@ -829,15 +909,18 @@ $('livePaper').onload=()=>{
       }
       continue;
      }
+     if(title==='Mastery interpretation'&&cell!==head&&row.hasAttribute('data-competency')){
+      cell.onmouseenter=cell.onmouseleave=null;
+      edit(cell,'Review competency · '+row.cells[id==='mastery'?1:0].textContent+' · '+cell.textContent,()=>reviewCompetency(Number(row.dataset.competency)));
+      continue;
+     }
      edit(cell,title,()=>{
       const subset=cell===head?rows:[row];
 
       const ranked=id==='mastery'&&table.tHead.rows[0].cells[0].textContent==='Rank';
       if(ranked||title==='Competency'){
        const itemIndex=Number(row.cells[0].textContent)-1;
-       const name=ranked?row.cells[1]?.textContent:null;
-       const matches=(state.linkedAssessment?.rows||[]).map((r,i)=>r.text===name?i:-1).filter(i=>i>=0);
-       const index=ranked?(matches.length===1?matches[0]:undefined):state.competencyMap[itemIndex];
+       const index=ranked?Number(row.dataset.competency):state.competencyMap[itemIndex];
        return editCompetencies('column',cell===head?undefined:index);
       }
       if(table.classList.contains('competency-distribution'))return openAnalysisSettings('mastery');
@@ -1523,8 +1606,16 @@ function renderStatisticalDetails(a){
    a.competencyMastery=parser.competencyMastery(a,state.points,state.linkedAssessment.rows,state.competencyMap);
    const cm=a.competencyMastery;box.append(el('h3',{},'Competency mastery'));
    box.append(el('p',{class:'subtle'},cm.unmapped+' scored item(s) unmapped; '+cm.excluded+' zero-weight item(s) excluded.'));
-   const table=el('table',{class:'detailtable'}),head=el('tr');for(const h of ['Competency','Items','Correct / possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'])head.append(el('th',{},h));table.append(head);
-   for(const c of cm.rows){const tr=el('tr');for(const v of [c.text,c.itemCount,c.itemCount?c.correctResponses+' / '+c.possibleResponses:'—',percentText(c.responsePercentage),c.responseProficiency||'Not assessed',percentText(c.mastery),c.interpretation||'Not assessed'])tr.append(el('td',{},v));table.append(tr);}box.append(table);
+   const snap=currentWorkspaceSnapshot(),weighted=reports.hasUnequalWeights(a,snap);
+   const table=el('table',{class:'detailtable'}),head=el('tr');
+   for(const h of ['Competency','Items','Correct / possible responses',...(weighted?['Response %','Weighted mastery (%)']:['Mastery (%)']),'Mastery interpretation'])head.append(el('th',{},h));
+   table.append(head);
+   for(const c of reports.reportMastery(a,snap).rows){
+    const tr=el('tr');
+    for(const v of [c.text,c.itemCount,c.itemCount?c.correctResponses+' / '+c.possibleResponses:'—',...(weighted?[percentText(c.responsePercentage)]:[]),percentText(c.mastery),reports.reportMasteryBand(c)||'Not assessed'])tr.append(el('td',{},v));
+    table.append(tr);
+   }
+   box.append(table);
   }catch(e){a.competencyMastery=null;box.append(el('p',{class:'notice'},'Competency mastery unavailable: '+e.message));}
  }else{a.competencyMastery=null;box.append(el('p',{class:'subtle'},'Link a TOS or enter competencies and item placements to compute mastery.'));}
  a.availability=assessment.availability(a);for(const [k,v] of Object.entries(a.availability))if(!v.available)box.append(el('p',{class:'subtle'},k.replace(/([A-Z])/g,' $1')+' — Not Available: '+v.reason));

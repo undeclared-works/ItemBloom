@@ -120,7 +120,7 @@ body[data-theme=dark] #ibHome .ibRecent,body[data-theme=dark] #ibStorage,body[da
 }
 
 @media screen{
- body[data-theme] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:var(--ui-heading)!important;font-weight:400!important}
- body[data-theme=dark] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:var(--ui-heading)!important}
+ body #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:#702d25!important;font-weight:400!important}
+ body[data-theme=dark] #ibHome :is(.ibModules h2,.upcoming,.ibRecent h2){color:#ffb4a5!important}
  #ibHome :is(#openTos,#openAnalysis){display:grid;place-items:center;width:40px;min-width:40px;padding:0}
 }

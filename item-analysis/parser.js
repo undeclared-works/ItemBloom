@@ -681,17 +681,18 @@
   }
   // Per-competency learner evidence is only computed for complete individual data.
   // Exact weighted criterion comparison reuses the approved statistical engine.
-  function learnerCompetencyEvidence(parsed,key,points,modes,choiceCounts,rows,map,threshold,includeMembers=false){
+  function learnerCompetencyEvidence(parsed,key,points,modes,choiceCounts,rows,map,threshold,includeMembers=false,includeScores=false){
     const [k,n]=population(parsed,true);validateSettings(threshold,27);
     const w=pointUnits(points,k),{keys,m}=validateRules(key,modes,choiceCounts,k,w.units);
     requireStat(!parsed.invalidCells&&Array.isArray(rows)&&Array.isArray(map)&&map.length<=k,'Invalid learner competency evidence.');
-    const groups=rows.map(()=>({items:[],possible:0n,below:0,members:[]}));
+    const groups=rows.map(()=>({items:[],possible:0n,below:0,members:[],scores:[]}));
     for(let j=0;j<k;j++){const i=map[j];requireStat(i==null||Number.isInteger(i)&&i>=0&&i<groups.length,'Invalid competency mapping.');if(i!=null&&w.units[j]){groups[i].items.push(j);groups[i].possible+=BigInt(w.units[j]);}}
     for(const [index,l] of parsed.learners.entries()){
       requireStat(Array.isArray(l.answers)&&l.answers.length===k,'Incomplete learner response row.');
-      for(const g of groups){if(!g.possible)continue;let earned=0n;for(const j of g.items){const t=responseToken(l.answers[j]);requireStat(t.valid,'Invalid learner response.');if(correctAnswer(t.value,keys[j],m[j]))earned+=BigInt(w.units[j]);}if(!percentageAtLeast(earned,g.possible,threshold)){g.below++;if(includeMembers)g.members.push(index);}}
+      for(const g of groups){if(!g.possible)continue;let earned=0n;for(const j of g.items){const t=responseToken(l.answers[j]);requireStat(t.valid,'Invalid learner response.');if(correctAnswer(t.value,keys[j],m[j]))earned+=BigInt(w.units[j]);}if(includeScores)g.scores.push({earned:Number(earned)/w.scale,possible:Number(g.possible)/w.scale,percent:ratioPercent(earned,g.possible)});
+        if(!percentageAtLeast(earned,g.possible,threshold)){g.below++;if(includeMembers)g.members.push(index);}}
     }
-    return groups.map(g=>g.possible?{below:g.below,examinees:n,...(includeMembers?{members:g.members}:{})}:null);
+    return groups.map(g=>g.possible?{below:g.below,examinees:n,...(includeMembers?{members:g.members}:{}),...(includeScores?{scores:g.scores}:{})}:null);
   }
   return {learnerBands,csvRowKind,parseCSV,extract,extractRows,extractOfficialKeys,score,scoreAggregate,competencyMastery,learnerCompetencyEvidence,methodology,bands,profiles,classifyDifficulty,classifyDiscrimination,classifyReliability,classifyPercent,correctAnswer,questionNumber,keyToken,responseToken,MAX_BYTES};
 });
