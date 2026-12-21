@@ -13,14 +13,15 @@ test('GADGET uses exact individual percentages and leaves all other results inta
  for(const key of ['learnerBand','proficiency','proficiencyCounts','proficiencyViews','classProficiency']){delete a[key];delete b[key]}
  assert.deepEqual(a,b);
 });
-test('New records default to GADGET, older profiles retain prior bands',()=>{
- assert.equal(defaults.read({},{}).learnerScale,'gadget');
+test('New records default to both methods, older profiles retain prior bands',()=>{
+ assert.equal(defaults.read({},{}).learnerScale,'both');
+ assert.equal(defaults.read(defaults.merge({},{},{},{learnerScale:'gadget'}),{}).learnerScale,'gadget');
  assert.equal(defaults.read(defaults.merge({},{},{},{learnerScale:'bea'}),{}).learnerScale,'bea');
  assert.deepEqual(score().proficiency,score('bea').proficiency);
  assert.equal(parser.learnerBands('profile',{preset:'legacy-v1'}).labels[0],'Below Basic');
  const a=score('gadget');
  const html=reports.html(reports.build(a,{data:{itemCount:200},reportSettings:{}},{},['performance']));
- assert.match(html,/GADGET 2022/);assert.match(html,/Beginning \(0–&lt;75%\)/);
+ assert.doesNotMatch(html,/GADGET 2022/);assert.match(html,/DepEd Order No. 31, s. 2012 and DepEd Order No. 73, s. 2012/);assert.match(html,/Beginning \(0–&lt;75%\)/);
 });
 test('Dual report counts each learner once per scale, including with mastery selected',()=>{
  const a=score('both'),g=score('gadget'),b=score('bea');
@@ -30,10 +31,12 @@ test('Dual report counts each learner once per scale, including with mastery sel
  const bundle=reports.build(a,snapshot,{},['performance','mastery']);
  assert.equal(bundle.reports.length,2);
  const html=reports.html(bundle);
+ assert.match(html,/DepEd BEA · DepEd Order No. 024, s. 2022, Table 11/);
+ assert.doesNotMatch(html,/GADGET 2022/);
  for(const v of a.proficiencyViews){
   assert.equal(Object.values(v.counts).reduce((x,y)=>x+y,0),10);
   assert.ok(html.includes('data-scale="'+v.method+'"'));
-  assert.ok(html.includes('Class proficiency · '+v.band.title));
+  assert.ok(html.includes('Class proficiency · '+reports.esc(v.band.shortTitle)));
  }
  assert.equal(defaults.read(defaults.merge({},{},{},{learnerScale:'both'}),{}).learnerScale,'both');
 });
@@ -45,8 +48,8 @@ test('Counts only show both class results without individual classifications',()
 });
 test('Report checkboxes keep at least one method and preserve saved choices',()=>{
  const code=require('node:fs').readFileSync(require.resolve('../item-analysis/app.js'),'utf8');
- const el=(tag,attrs={})=>({tag,...attrs,children:[],append(...nodes){for(const node of nodes)if(typeof node==='object'){this.children.push(node);node.parentNode=this}}});
- const create=new Function('el',code.slice(code.indexOf('function proficiencyChecks('),code.indexOf('const reportScales='))+';return proficiencyChecks')(el);
+ const el=(tag,attrs={})=>({tag,...attrs,children:[],setAttribute(k,v){this[k]=v},append(...nodes){for(const node of nodes)if(typeof node==='object'){this.children.push(node);node.parentNode=this}}});
+ const create=new Function('el','parser',code.slice(code.indexOf('function proficiencyChecks('),code.indexOf('const reportScales='))+';return proficiencyChecks')(el,parser);
  const changes=[],ui=create('gadget',v=>changes.push(v),true);
  const [g,b]=ui.box.children.filter(n=>n.tag==='label').map(n=>n.children[0]);
  const click=x=>{x.checked=!x.checked;x.onchange()};

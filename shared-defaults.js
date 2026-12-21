@@ -22,7 +22,7 @@ function read(prefs,legacy,base={}){
  for(const k of analysisKeys)if(own(analysis,k))out[k]=analysis[k];
  // Earlier builds could store 70 without an explicit preference.
  if(!Number.isFinite(out.threshold)||(out.threshold===70&&!prefs.thresholdChosenV21))out.threshold=75;
- if(!['gadget','bea','both','profile'].includes(out.learnerScale))out.learnerScale='gadget';
+ if(!['gadget','bea','both','profile'].includes(out.learnerScale))out.learnerScale='both';
  out.repeatTableHeadings=out.repeatTableHeadings===true;out.legacyCompetencyComparison=out.legacyCompetencyComparison===true;out.statisticalProfile=profiles.normalize(out.statisticalProfile);const tos=obj(prefs.tosDefaults);out.bloomDistribution=validDistribution(tos.bloomDistribution)?tos.bloomDistribution.slice():DEFAULT_BLOOM.slice();out.numbering=tos.numbering==='horizontal'?'horizontal':'vertical';
  return out;
 }

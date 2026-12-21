@@ -281,7 +281,10 @@ function chosenReports(available){
 function proficiencyChecks(value,changed,compact=false){
  const box=el('fieldset',{class:'proficiencyChecks'});
  box.append(el('legend',{},'Learner & class proficiency'));
- const opts=[['gadget','GADGET'],['bea','DepEd BEA']];
+ const opts=['gadget','bea'].map(key=>{
+  const band=parser.learnerBands(key);
+  return [key,compact?band.shortTitle:band.title];
+ });
  opts.push(['profile','Follow statistical preset']);
  const inputs=new Map(),note=el('small',{role:'status'});
  function sync(next){
@@ -291,6 +294,10 @@ function proficiencyChecks(value,changed,compact=false){
  }
  for(const [key,name] of opts){
   const tick=el('input',{type:'checkbox',value:key}),label=el('label');
+  if(key!=='profile'){
+   const title=parser.learnerBands(key).title;
+   label.title=title;tick.setAttribute('aria-label',title);
+  }
   inputs.set(key,tick);label.append(tick,name);box.append(label);
   tick.onchange=()=>{
    let next;
@@ -303,7 +310,7 @@ function proficiencyChecks(value,changed,compact=false){
  box.append(note);sync(value);
  return {box,sync,get value(){return value}};
 }
-const reportScales=proficiencyChecks('gadget',value=>{
+const reportScales=proficiencyChecks('both',value=>{
  state.reportSettings.learnerScale=value;
  invalidateAnalysis();recalculate();scheduleWorkspaceSave();
 },true);
@@ -315,7 +322,7 @@ function updateChoices(available){
   tick.parentNode.title=tick.disabled?(available?.[id].reason||'Complete results to view reports.'):'Include in preview and export';
  }
  reportScales.box.hidden=!selected.some(id=>id==='performance'||id==='consolidated');
- const scale=state.reportSettings?.learnerScale||'gadget';
+ const scale=state.reportSettings?.learnerScale||'both';
  reportScales.sync(scale);
  $('selectReports').disabled=!selected.length;
  return selected;
@@ -817,7 +824,7 @@ $('livePaper').onload=()=>{
      if(distribution){
       if(col===0)edit(cell,'Learner proficiency settings',()=>openAnalysisSettings('learnerScale'));
       else{
-       edit(cell,'View learners · '+title,()=>showProficiencyGroup(distribution,levels[col-1],distribution.band.title+' · '+title));
+       edit(cell,'View learners · '+title,()=>showProficiencyGroup(distribution,levels[col-1],distribution.band.shortTitle+' · '+title));
        if(cell!==head)cell.tabIndex=-1;
       }
       continue;
@@ -1395,7 +1402,7 @@ function renderPaperPreview(){const box=$('paperPreview');if(!box)return;clear(b
 let paperEditing=null;
 function editPaperQuestion(index){paperEditing=index;const q=state.paper?.questions[index];if(!q)return;$('paperEditTitle').textContent='Question '+q.number;$('paperEditNumber').value=q.number;$('paperEditStem').value=q.stem;const area=$('paperEditOptions');clear(area);for(const letter of [...new Set([...Array.from({length:state.choiceCount},(_,i)=>String.fromCharCode(65+i)),...Object.keys(q.options)])]){const label=el('label',{class:'ib-paper-label'},letter+'.'),text=el('textarea',{rows:'2','data-letter':letter});text.value=q.options[letter]||'';label.append(text);area.append(label);}if(q.duplicateOptions?.length)area.append(el('p',{},'Duplicate source options (first occurrence retained): '+q.duplicateOptions.map(o=>o.letter+'. '+o.text).join(' | ')));$('paperEditDialog').showModal();}
 function savePaperQuestion(){const q=state.paper?.questions[paperEditing];if(!q)return;const number=Number($('paperEditNumber').value);if(!Number.isInteger(number)||number<1||number>500){alert('Enter an item number from 1 to 500.');return;}if(number!==q.number&&!confirm('Map this parsed question from item '+q.number+' to item '+number+'? Answer keys and learner scores will remain unchanged.'))return;q.number=number;q.stem=$('paperEditStem').value.trim();q.options={};$('paperEditOptions').querySelectorAll('[data-letter]').forEach(text=>{if(text.value.trim())q.options[text.dataset.letter]=text.value.trim();});q.reviewed=true;$('paperEditDialog').close();renderPaperPreview();scheduleWorkspaceSave();}
-function setCSV(data,deferRender=false){clearTimeout(liveTimer);epoch++;snapshotUndo=null;invalidOptionInputs.clear();responseRowPage=0;responseItemPage=0;workspaceGeneration++;state.edits=[];state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];state.reportSettings={};state.attachedSections=[];state.scopeIds=[];state.paper=null;state.manualMode=data.entryMode==='full'?'full':null;state.sectionsText=String(data.section||'');$('analysisSections').value=state.sectionsText;state.data=data;state.key=data.answerKey.map(a=>[...a]);state.originalKey=data.answerKey.map(a=>[...a]);state.points=[...data.points];state.undo=[];state.redo=[];state.query='';state.analysis=null;const defaults=localAnalysisDefaults();state.threshold=numericDefault(defaults.threshold,0,100,75);state.groupPercent=numericDefault(defaults.groupPercent,1,50,27);state.statisticalProfile=parser.profiles.normalize(defaults.statisticalProfile);state.groupSizeOverride=null;state.reportSettings=reportDefaults();state.reportSettings.learnerScale??='gadget';state.modes=Array(data.itemCount).fill('any');
+function setCSV(data,deferRender=false){clearTimeout(liveTimer);epoch++;snapshotUndo=null;invalidOptionInputs.clear();responseRowPage=0;responseItemPage=0;workspaceGeneration++;state.edits=[];state.linkedAssessment=null;state.competencyMap=[];state.bloomMap=[];state.reportSettings={};state.attachedSections=[];state.scopeIds=[];state.paper=null;state.manualMode=data.entryMode==='full'?'full':null;state.sectionsText=String(data.section||'');$('analysisSections').value=state.sectionsText;state.data=data;state.key=data.answerKey.map(a=>[...a]);state.originalKey=data.answerKey.map(a=>[...a]);state.points=[...data.points];state.undo=[];state.redo=[];state.query='';state.analysis=null;const defaults=localAnalysisDefaults();state.threshold=numericDefault(defaults.threshold,0,100,75);state.groupPercent=numericDefault(defaults.groupPercent,1,50,27);state.statisticalProfile=parser.profiles.normalize(defaults.statisticalProfile);state.groupSizeOverride=null;state.reportSettings=reportDefaults();state.reportSettings.learnerScale??='both';state.modes=Array(data.itemCount).fill('any');
  const maxAnswer=minimumChoiceCount();
  state.choiceCount=Math.max(4,maxAnswer);renderChoiceCount();updateHistoryButtons();keyNotice('');
  if(state.choiceCount>4)data.warnings.push(`Detected option ${String.fromCharCode(64+state.choiceCount)}; the answer choices setting was adjusted from the default 4 to ${state.choiceCount}.`);
@@ -1529,7 +1536,7 @@ function renderStatisticalDetails(a){
  for(const url of a.methodology.references){const p=el('p',{class:'subtle'}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},url);p.append(link);details.append(p);}box.append(details);
 }
 function renderAnalysis(){const a=state.analysis;if(!a)return;
- const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},...a.proficiencyViews.map(view=>({v:view.classLevel,l:'Class proficiency · '+view.band.title})),{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:Number.isFinite(a.kr20)?a.kr20.toFixed(4):'—',l:'KR-20 (unweighted binary)'}];
+ const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},...a.proficiencyViews.map(view=>({v:view.classLevel,l:'Class proficiency · '+view.band.shortTitle})),{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:Number.isFinite(a.kr20)?a.kr20.toFixed(4):'—',l:'KR-20 (unweighted binary)'}];
  const sum=$('analysisSummary');clear(sum);cards.forEach(c=>{const card=el('div',{class:'metric'});card.append(el('strong',{},c.v),el('small',{},c.l));sum.append(card)});
  $('passCounts').textContent=a.aggregateOnly?'Option/correct counts do not reveal which answers belong to each learner. Individual passing rates and reliability are unavailable.':`${a.passed} reached ${a.threshold}% · ${a.below} below (${decimal(a.passed/a.examineeCount*100)}% passed)`;
  $('passThreshold').disabled=!!a.aggregateOnly;
@@ -1671,22 +1678,22 @@ async function openAnalysisSettings(focus){
  bloomInputs=labels.map((n,i)=>{const v=input('Default '+n+' (%)',defaults.bloomDistribution?.[i]??[40,20,20,10,5,5][i],'number',{min:'0',max:'100',step:'any'});placement.append(label(n+' (%)',v));return v;});numbering=el('select',{'aria-label':'Item placement sequence'});for(const [v,t] of [['vertical','Downward by Bloom level'],['horizontal','Horizontal by competency']])numbering.append(el('option',{value:v},t));numbering.value=defaults.numbering||'vertical';placement.append(label('Item placement sequence',numbering));const restore=el('button',{type:'button',class:'light'},'Restore Bloom defaults');restore.onclick=()=>bloomInputs.forEach((v,i)=>v.value=[40,20,20,10,5,5][i]);body.append(placement,restore);}
  const profileAPI=parser.profiles,profileSelect=el('select',{'aria-label':'Statistical interpretation preset'}),profileInfo=el('div',{class:'subtle'}),cutoffGrid=el('div',{class:'ib-report-fields'}),cutoffInputs={};
  let currentProfile=profileAPI.normalize(globalMode?defaults.statisticalProfile:state.statisticalProfile);
- for(const [value,text] of [['isabela-bea','SDO Isabela 2026 + DepEd BEA + CTT (default)'],['deped-bea','DepEd BEA + research-based CTT (historical)'],['gadget-supplied','GADGET 2022 — historical compatibility'],['legacy-v1','Legacy ItemBloom 1.0'],['custom','Custom interpretation ranges']])profileSelect.append(el('option',{value},text));
+ for(const [value,text] of [['isabela-bea','SDO Isabela 2026 + DepEd BEA + CTT (default)'],['deped-bea','DepEd BEA + research-based CTT (historical)'],['gadget-supplied','Historical item analysis ranges (2022)'],['legacy-v1','Legacy ItemBloom 1.0'],['custom','Custom interpretation ranges']])profileSelect.append(el('option',{value},text));
  profileSelect.value=currentProfile.preset;body.append(el('h3',{},'Statistical interpretation presets'),label('Interpretation preset',profileSelect),profileInfo,cutoffGrid);
  const learnerNote=el('p',{class:'subtle'});
- const learnerSelect=proficiencyChecks(old.learnerScale||(globalMode?'gadget':'profile'),()=>showScale());
+ const learnerSelect=proficiencyChecks(old.learnerScale||(globalMode?'both':'profile'),()=>showScale());
  function showScale(){
   const value=learnerSelect.value;
   learnerNote.textContent=(value==='both'?['gadget','bea']:[value]).map(method=>{
    const band=parser.learnerBands(method,currentProfile);
-   return band.title+' · '+band.labels.map((name,i)=>name+' '+(band.cuts[i-1]??0)+(i<band.cuts.length?'–<'+band.cuts[i]:'–100')+'%').join(' · ');
+   return band.shortTitle+' · '+band.labels.map((name,i)=>name+' '+(band.cuts[i-1]??0)+(i<band.cuts.length?'–<'+band.cuts[i]:'–100')+'%').join(' · ');
   }).join(' / ')+'. Class levels use MPS. Passing is assessed separately.';
  }
  profileSelect.addEventListener('change',showScale);
  body.append(learnerSelect.box,learnerNote);showScale();
  const override=input('Adjusted number of high / low group',globalMode?'':state.groupSizeOverride??'','number',{min:'1',max:'10000',step:'1',placeholder:'Automatic'});
  const groupPreview=el('p',{class:'subtle',role:'status'});function updateGroupPreview(){if(globalMode)return;const selected=selectedSections(),n=selected.reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0),nominal=n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0;groupPreview.textContent='Selected examinees: '+n+' · nominal per tail: '+nominal+' · adjusted per tail: '+(override.value.trim()||nominal)+(selected.some(s=>assessment.mode(s.snapshot.data)!=='full')?' · Discrimination not available for mixed/aggregate data.':'');}override.addEventListener('input',updateGroupPreview);updateGroupPreview();
- if(!globalMode)body.append(label('Adjusted number per upper/lower group (optional)',override),groupPreview,el('p',{class:'subtle'},'Blank uses the nominal percentage. Manual adjustment is applied to the selected population only; it must not exceed half the examinees. The GADGET 27-to-32 adjustment rule has not been verified.'));
+ if(!globalMode)body.append(label('Adjusted number per upper/lower group (optional)',override),groupPreview,el('p',{class:'subtle'},'Blank uses the nominal percentage. Manual adjustment is applied to the selected population only; it must not exceed half the examinees. The legacy 27-to-32 adjustment rule has not been verified.'));
  function referenceLink(title,url){const line=el('div',{}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer','data-reference-url':url},title);line.append(link);return line;}
  function renderProfile(){clear(profileInfo);clear(cutoffGrid);const descriptions=profileAPI.description(currentProfile);profileInfo.append(el('p',{},descriptions.preset),el('p',{},descriptions.reference));for(const key of ['difficulty','discrimination','mastery','proficiency','group','reliability','pointBiserial','distractor','criterion','intervention']){const item=profileAPI.info[key],details=el('details',{class:'ib-method-info'}),summary=el('summary',{'aria-label':'About '+item.title},'ⓘ '+item.title);details.append(summary,el('p',{},item.formula));if(descriptions[key])details.append(el('p',{},descriptions[key]));if(item.rationale)details.append(el('p',{},'Why this method or benchmark: '+item.rationale));details.append(el('p',{},['isabela-bea','deped-bea'].includes(currentProfile.preset)||!['difficulty','discrimination','mastery','proficiency'].includes(key)?item.note:'Historical/custom interpretation selected; the cited DepEd and research scales are comparison references, not the active cutoffs. The underlying formula is unchanged.'));for(const [title,url] of item.links){details.append(referenceLink(title,url));}profileInfo.append(details);}
  const framework=el('details',{class:'ib-method-info'}),frameworkSummary=el('summary',{'aria-label':'About recommended combined framework'},'ⓘ Why the combined framework is recommended');framework.append(frameworkSummary,el('p',{},currentProfile.preset===profileAPI.DEFAULT?'Rationale for the active DepEd BEA + SDO Isabela + CTT default.':'Rationale for the recommended default; another preset is currently selected.'));for(const item of profileAPI.recommendedFramework){const part=el('details',{class:'ib-method-info'});part.append(el('summary',{},item.title),el('p',{},'Basis: '+item.basis),el('p',{},'Why recommended: '+item.why),el('p',{},'Limitations: '+item.limitation),el('p',{},'Reference: '+item.source));for(const [title,url] of item.links)part.append(referenceLink(title,url));framework.append(part);}profileInfo.append(framework);
@@ -1726,8 +1733,8 @@ async function openAnalysisSettings(focus){
   const card=el('div',{class:'ib-settings-signature'});card.append(el('strong',{},title));for(const [k,n] of [[prefix+'Label','Label'],[name,'Name'],[prefix+'Role','Position']]){const v=input(title+' — '+n,inherited[k]);fields[k]=v;card.append(label(n,v));}signs.append(card);
  }
  body.append(signs,el('h3',{},'Report output'));
- const orientation=el('select',{'aria-label':'Paper orientation'});for(const [v,t] of [['portrait','A4 portrait'],['landscape','A4 landscape']])orientation.append(el('option',{value:v},t));orientation.value=old.orientation||'landscape';const notes=el('input',{type:'checkbox','aria-label':'Include formulas and interpretation notes'});notes.checked=old.includeNotes===true;const repeat=el('input',{type:'checkbox','aria-label':'Repeat table headings on succeeding pages'});repeat.checked=old.repeatTableHeadings===true;const legacyCompare=el('input',{type:'checkbox','aria-label':'Compare legacy GADGET competency mastery'});legacyCompare.checked=old.legacyCompetencyComparison===true;
- out.append(label('Paper orientation',orientation),label('Repeat table headings on succeeding pages',repeat),label('Compare legacy GADGET competency mastery',legacyCompare),label('Include formulas and interpretation notes',notes));body.append(out,el('p',{class:'subtle'},'Page numbers are printed at bottom right. Keep the browser’s own Headers and footers off. Excel repeats headings only on single-table sheets; multi-table sheets retain their own headings. Essential interpretation guides are always included. The legacy GADGET comparison uses equal item weight and the original seven cutoffs; scores below 1% are disclosed as excluded. It does not change the active methodology.'));
+ const orientation=el('select',{'aria-label':'Paper orientation'});for(const [v,t] of [['portrait','A4 portrait'],['landscape','A4 landscape']])orientation.append(el('option',{value:v},t));orientation.value=old.orientation||'landscape';const notes=el('input',{type:'checkbox','aria-label':'Include formulas and interpretation notes'});notes.checked=old.includeNotes===true;const repeat=el('input',{type:'checkbox','aria-label':'Repeat table headings on succeeding pages'});repeat.checked=old.repeatTableHeadings===true;const legacyCompare=el('input',{type:'checkbox','aria-label':'Compare legacy competency mastery'});legacyCompare.checked=old.legacyCompetencyComparison===true;
+ out.append(label('Paper orientation',orientation),label('Repeat table headings on succeeding pages',repeat),label('Compare legacy competency mastery',legacyCompare),label('Include formulas and interpretation notes',notes));body.append(out,el('p',{class:'subtle'},'Page numbers are printed at bottom right. Keep the browser’s own Headers and footers off. Excel repeats headings only on single-table sheets; multi-table sheets retain their own headings. Essential interpretation guides are always included. The legacy comparison uses equal item weight and the original seven cutoffs; scores below 1% are disclosed as excluded. It does not change the active methodology.'));
  let editsPending=false;
  dialog.addEventListener('input',()=>{editsPending=true;});
  dialog.addEventListener('change',()=>{editsPending=true;});

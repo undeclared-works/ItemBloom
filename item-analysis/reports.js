@@ -22,14 +22,14 @@ function table(headers,rows){return {headers,rows};}
 function doc(id,parts,notes=[],legends=[]){return {id,title:titles[id],parts,notes,legends};}
 function section(title,table,paragraphs=[]){return {title,table,paragraphs};}
 function cellKind(header,row,j){const h=String(header||''),k=j%2===1&&h==='Result'?String(row[j-1]||''):'';
- if(['Percentage','Current %','Legacy GADGET %'].includes(String(row?.[0]||''))&&j>0)return 'percent';
+ if(['Percentage','Current %','Legacy %'].includes(String(row?.[0]||''))&&j>0)return 'percent';
  if(h==='pᵢqᵢ'||['∑pᵢqᵢ','Binary-score population variance (σ²)'].includes(k))return 'six';
  if(['DL','Di','Corrected r_pb','Option Di','pᵢ','qᵢ'].includes(h)||k==='KR-20')return 'four';
  if(['Upper correct','Lower correct'].includes(h))return 'effective';
- if(['Response %','Weighted mastery','Selection %','Frequency','Percentage','MPS','Current %','Legacy GADGET %'].includes(h)||['Mean percentage score (MPS)','Participation rate','Passing threshold','Passing rate'].includes(k))return 'percent';
+ if(['Response %','Weighted mastery','Selection %','Frequency','Percentage','MPS','Current %','Legacy %'].includes(h)||['Mean percentage score (MPS)','Participation rate','Passing threshold','Passing rate'].includes(k))return 'percent';
  return '';
 }
-function formatCell(v,header,row,j){const kind=cellKind(header,row,j);return finite(v)?['Percentage','Current %','Legacy GADGET %'].includes(String(row?.[0]||''))&&j>0?pct(v):kind==='four'?v.toFixed(4):kind==='six'?v.toFixed(6):kind==='effective'&&!Number.isInteger(v)?v.toFixed(4):kind==='percent'?pct(v):String(v):String(v??'');}
+function formatCell(v,header,row,j){const kind=cellKind(header,row,j);return finite(v)?['Percentage','Current %','Legacy %'].includes(String(row?.[0]||''))&&j>0?pct(v):kind==='four'?v.toFixed(4):kind==='six'?v.toFixed(6):kind==='effective'&&!Number.isInteger(v)?v.toFixed(4):kind==='percent'?pct(v):String(v):String(v??'');}
 function reliabilityEvidence(a,scored){const n=BigInt(a.examineeCount),sum=scored.reduce((acc,i)=>acc+BigInt(i.correct)*(n-BigInt(i.correct)),0n);
  return {sumPQ:Number(sum)/Number(n*n),variance:a.reliability.variance,k:scored.length,rows:scored.map(i=>[i.item,i.correct,i.p,(a.examineeCount-i.correct)/a.examineeCount,i.correct*(a.examineeCount-i.correct)/(a.examineeCount*a.examineeCount)])};}
 function rankMastery(rows){let rank=0,prior=null;return rows.map((c,i)=>{if(i===0||c.mastery!==prior)rank=i+1;prior=c.mastery;return {...c,rank};});}
@@ -54,18 +54,18 @@ function competencyDistribution(a,legacy=false){
  const n=assessed.length,classified=n-omitted,levels=activeLevels,share=(count,den)=>den?100*count/den:null;
  const data=levels.map(l=>[l,...(Object.hasOwn(current,l)?[current[l],share(current[l],n)]:[null,null]),...(legacy?(Object.hasOwn(old,l)?[old[l],share(old[l],classified)]:[null,null]):[])]);
  data.push(['Total classified',n,share(n,n),...(legacy?[classified,share(classified,classified)]:[])]);
- return {headers:['Mastery level','Current count','Current %',...(legacy?['Legacy GADGET count','Legacy GADGET %']:[])],rows:data,assessed:n,unassessed:(a.competencyMastery?.rows.length||0)-n,legacyOmitted:omitted,legacyClassified:classified};
+ return {headers:['Mastery level','Current count','Current %',...(legacy?['Legacy count','Legacy %']:[])],rows:data,assessed:n,unassessed:(a.competencyMastery?.rows.length||0)-n,legacyOmitted:omitted,legacyClassified:classified};
 }
 function compactDistributionTable(v){
  const levels=gadgetMasteryLevels,headers=['Measure',...levels,'Total competencies'],current=Object.fromEntries(v.rows.filter(r=>r[0]!=='Total classified').map(r=>[r[0],r]));
  const rows=[['Current count',...levels.map(l=>current[l]?.[1]??0),v.assessed],['Current %',...levels.map(l=>current[l]?.[2]??null),v.assessed?100:null]];
- if(v.headers.includes('Legacy GADGET count'))rows.push(['Legacy GADGET count',...levels.map(l=>current[l]?.[3]??0),v.legacyClassified],['Legacy GADGET %',...levels.map(l=>current[l]?.[4]??null),v.legacyClassified?100:null]);
+ if(v.headers.includes('Legacy count'))rows.push(['Legacy count',...levels.map(l=>current[l]?.[3]??0),v.legacyClassified],['Legacy %',...levels.map(l=>current[l]?.[4]??null),v.legacyClassified?100:null]);
  return {headers,rows,layout:'competency-distribution'};
 }
 function competencyDistributionSection(a,legacy){
  const v=competencyDistribution(a,legacy),notes=['Current: assigned-point weighted mastery, classified using the seven DepEd BEA mastery levels, independently of the selected statistical preset. '+v.assessed+' assessed competencies; '+v.unassessed+' without scored mapped items (excluded from both denominators).'];
- if(legacy)notes.push('Legacy GADGET: unweighted correct responses ÷ possible responses × 100; lower bounds 96, 86, 66, 35, 16, 5, 1%. Count each classified competency once, then divide each level count by the classified total. '+v.legacyOmitted+' assessed competencies below 1% are excluded by the original formula (not missing assessment data). Percentages are blank if no competency is classified. Source: for_CLASS_SUMMARY!C17:Q17 → MELCS SUM!C12:Q12 → MELCS!AH18/AJ18. Valid ItemBloom mappings are used; historic malformed lookup errors are not reproduced.');
- return section('Total number of competency by proficiency level'+(legacy?' — current and legacy GADGET comparison':''),compactDistributionTable(v),notes);
+ if(legacy)notes.push('Legacy: unweighted correct responses ÷ possible responses × 100; lower bounds 96, 86, 66, 35, 16, 5, 1%. Count each classified competency once, then divide each level count by the classified total. '+v.legacyOmitted+' assessed competencies below 1% are excluded by the original formula (not missing assessment data). Percentages are blank if no competency is classified. Source: for_CLASS_SUMMARY!C17:Q17 → MELCS SUM!C12:Q12 → MELCS!AH18/AJ18. Valid ItemBloom mappings are used; historic malformed lookup errors are not reproduced.');
+ return section('Total number of competency by proficiency level'+(legacy?' — current and legacy comparison':''),compactDistributionTable(v),notes);
 }
 function reportFields(m,id){
  if(id==='intervention')return [['Teacher',m.teacher],['Learning Area',m.subject],['Grade Level',m.grade],['Class',m.section],['Number of Target Learner Clients',m.targetCount??'To be confirmed'],['School Head',m.approvedBy],['School',m.school]];
@@ -115,7 +115,7 @@ function build(a,snapshot,settings={},selected=order){
  const masteryNote='Weighted mastery = earned mapped points ÷ possible mapped points × 100. '+interpretation.mastery+' Response percentage = sum of correct responses ÷ (mapped scored items × examinees) × 100. Proficiency of response percentage: '+interpretation.proficiency+' '+interpretation.reference;
  const add=r=>{if(selected.includes(r.id)&&avail[r.id].available)reports.push(r);};
  const proficiencyBasis=['isabela-bea','deped-bea'].includes(a.profile?.preset)?'DepEd BEA national assessment proficiency scale (2025), adapted for classroom use':a.profile?.preset==='custom'?'Teacher-defined custom proficiency bands':'2026–2027 Item Analysis HTML (historical preset)';
- const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',a.mps],...a.proficiencyViews.map(v=>['Class proficiency · '+v.band.title,v.classLevel])];
+ const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',a.mps],...a.proficiencyViews.map(v=>['Class proficiency · '+v.band.shortTitle,v.classLevel])];
  if(meta.enrolled!==undefined)metrics.unshift(['Enrolled learners',meta.enrolled],['Participation rate',a.examineeCount/meta.enrolled*100]);
  if(full)for(const [k,label] of [['median','Median'],['lowest','Lowest score'],['highest','Highest score'],['range','Range'],['variance','Population variance'],['sd','Population standard deviation']])if(finite(a[k]))metrics.push([label,round(a[k])]);
  if(full&&finite(a.passed))metrics.push(['Passing threshold',a.threshold],['Passed',a.passed],['Below threshold',a.below],['Passing rate',a.passed/a.examineeCount*100]);
@@ -132,7 +132,7 @@ function build(a,snapshot,settings={},selected=order){
    ['Learners',...counts],['Percentage',...counts.map(v=>100*v/a.examineeCount)]
   ],layout:'proficiency-distribution',method}));
  }
- add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS.'+(full?' Each table groups the same learners by individual score. Passing is assessed separately.':''),...(!full?a.proficiencyViews.map(({band})=>band.title+' · '+band.labels.map((name,i)=>name+' ≥'+(band.cuts[i-1]||0)+'%').join(', ')):[]),...notesSmall]));
+ add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS. Scales are adapted for classroom reporting.'+(full?' Learner levels use individual test scores. Passing is assessed separately.':''),...(!full?a.proficiencyViews.map(({band})=>band.title+' · '+band.labels.map((name,i)=>name+' ≥'+(band.cuts[i-1]||0)+'%').join(', ')):[]),...notesSmall]));
  if(avail.mastery.available){
   const all=rankMastery(cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index));
   add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Rank','Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.rank,c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,c.responsePercentage,c.responseProficiency,c.mastery,reportMasteryBand(c)])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'; unmapped: '+cm.unmapped+'; excluded zero-weight items: '+cm.excluded+'. Competencies without scored mapped items: '+(cm.rows.length-all.length)+'. Rank 1 = lowest observed weighted mastery; ties share rank.']),competencyDistributionSection(reportAnalysis,meta.legacyCompetencyComparison)],[masteryNote.replace(interpretation.mastery,reportMasteryLegend)],['Weighted mastery (seven BEA levels): '+reportMasteryLegend,'Response proficiency: '+interpretation.proficiency,'Response percentage counts correct responses equally; weighted mastery uses assigned points. '+proficiencyBasis+'.',...notesSmall]));

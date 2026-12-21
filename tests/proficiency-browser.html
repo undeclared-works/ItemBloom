@@ -21,7 +21,7 @@ frame.onload=async()=>{
   await wait(()=>!get('tab-analysis').disabled,'Import '+get('uploadError').textContent);
   get('tab-analysis').click();
   const report=()=>get('livePaper').contentDocument;
-  const cells=()=>report().querySelectorAll('.proficiency-distribution th[data-edit]');
+  const cells=()=>report().querySelectorAll('table[data-scale="gadget"] th[data-edit]');
   await wait(()=>cells().length===6,'Clickable headers');
   ok(!report().body.textContent.includes('Example0'),'Private names in report');
   for(let i=0;i<5;i++){
@@ -37,8 +37,7 @@ frame.onload=async()=>{
    dialog.close();
   }
   const toggle=key=>d.querySelector('#finalChoices .proficiencyChecks input[value="'+key+'"]');
-  ok(toggle('gadget').checked&&!toggle('bea').checked,'GADGET default');
-  toggle('bea').click();
+  ok(toggle('gadget').checked&&toggle('bea').checked,'Both by default');
   const levels=()=>report().querySelectorAll('table[data-scale] th[data-edit]');
   await wait(()=>levels().length===12,'Both selected');
   for(const [key,n] of [['gadget',1],['bea',3]]){
@@ -52,6 +51,10 @@ frame.onload=async()=>{
   await wait(()=>levels().length===6&&report().querySelector('table[data-scale="bea"]'),'BEA only');
   toggle('bea').click();
   ok(toggle('bea').checked,'Keep at least one');
+  toggle('gadget').click();
+  await wait(()=>levels().length===12,'Both restored');
+  toggle('bea').click();
+  await wait(()=>levels().length===6&&cells().length===6,'2012 only');
   out.value='PASS';
  }catch(e){out.value='FAIL '+e.message}
 };

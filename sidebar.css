@@ -223,3 +223,8 @@ body.deskFocus:not(.analysisDesk) .top,body.deskFocus .result-controls,body.desk
  #deskNav .proficiencyChecks{margin:0 2px 5px;padding:5px;gap:4px 8px}
  #deskNav .proficiencyChecks label{font-size:12px}
 }
+
+@media screen{
+ #deskNav .proficiencyChecks label:not([hidden]){width:100%;white-space:normal;line-height:1.35}
+ .proficiencyChecks label input[type=checkbox]{flex:0 0 15px}
+}

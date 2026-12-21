@@ -555,10 +555,10 @@
   }
   // Old workspaces use the original profile. New workspaces explicitly select a learner scale.
   function learnerBands(scale='profile',profile){
-    if(scale==='gadget')return {title:'GADGET 2022',cuts:[75,80,85,90],labels:['Beginning','Developing','Approaching Proficiency','Proficient','Advanced']};
+    if(scale==='gadget')return {title:'DepEd Order No. 31, s. 2012 and DepEd Order No. 73, s. 2012',shortTitle:'DO 31 & 73, s. 2012',cuts:[75,80,85,90],labels:['Beginning','Developing','Approaching Proficiency','Proficient','Advanced']};
     requireStat(scale==='bea'||scale==='profile','Unknown learner scale.');
     const p=scale==='bea'?{preset:'deped-bea'}:profile;
-    return {title:scale==='bea'?'DepEd BEA (adapted)':'Statistical preset',cuts:profiles.thresholds(p,'proficiency'),labels:profiles.labels(p,'proficiency')};
+    return {title:scale==='bea'?'DepEd BEA · DepEd Order No. 024, s. 2022, Table 11':'Statistical preset',shortTitle:scale==='bea'?'BEA · DO 024, s. 2022':'Statistical preset',cuts:profiles.thresholds(p,'proficiency'),labels:profiles.labels(p,'proficiency')};
   }
   // Apply each selected scale to the same exact scores and class mean.
   function proficiencyViews(scale,profile,sum,maximum,n,totals){
