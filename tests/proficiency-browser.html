@@ -36,6 +36,22 @@ frame.onload=async()=>{
    ok(values[4]===[90,85,80,75,70][i]+'.00%','Score');
    dialog.close();
   }
+  const toggle=key=>d.querySelector('#finalChoices .proficiencyChecks input[value="'+key+'"]');
+  ok(toggle('gadget').checked&&!toggle('bea').checked,'GADGET default');
+  toggle('bea').click();
+  const levels=()=>report().querySelectorAll('table[data-scale] th[data-edit]');
+  await wait(()=>levels().length===12,'Both selected');
+  for(const [key,n] of [['gadget',1],['bea',3]]){
+   const headers=report().querySelectorAll('table[data-scale="'+key+'"] th');
+   headers[2].click();
+   const modal=d.querySelector('.learnerList[open]');
+   ok(modal.querySelectorAll('tbody tr').length===n,'Proficient count '+key);
+   modal.close();
+  }
+  toggle('gadget').click();
+  await wait(()=>levels().length===6&&report().querySelector('table[data-scale="bea"]'),'BEA only');
+  toggle('bea').click();
+  ok(toggle('bea').checked,'Keep at least one');
   out.value='PASS';
  }catch(e){out.value='FAIL '+e.message}
 };

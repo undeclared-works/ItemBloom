@@ -558,7 +558,21 @@
     if(scale==='gadget')return {title:'GADGET 2022',cuts:[75,80,85,90],labels:['Beginning','Developing','Approaching Proficiency','Proficient','Advanced']};
     requireStat(scale==='bea'||scale==='profile','Unknown learner scale.');
     const p=scale==='bea'?{preset:'deped-bea'}:profile;
-    return {title:scale==='bea'?'BEA (adapted)':'Statistical preset',cuts:profiles.thresholds(p,'proficiency'),labels:profiles.labels(p,'proficiency')};
+    return {title:scale==='bea'?'DepEd BEA (adapted)':'Statistical preset',cuts:profiles.thresholds(p,'proficiency'),labels:profiles.labels(p,'proficiency')};
+  }
+  // Apply each selected scale to the same exact scores and class mean.
+  function proficiencyViews(scale,profile,sum,maximum,n,totals){
+    return (scale==='both'?['gadget','bea']:[scale||'profile']).map(method=>{
+      const band=learnerBands(method,profile);
+      const level=(earned,possible)=>band.labels[band.cuts.filter(c=>percentageAtLeast(earned,possible,c)).length];
+      const result={method,band,classLevel:level(sum,maximum*BigInt(n))};
+      if(totals){
+        result.levels=totals.map(v=>level(BigInt(v),maximum));
+        result.counts=Object.fromEntries(band.labels.slice().reverse().map(label=>[label,0]));
+        for(const label of result.levels)result.counts[label]++;
+      }
+      return result;
+    });
   }
   function score(parsed,key,points,passThreshold,modes,choiceCounts,groupPercent=27,options={}){
     const profile=profiles.normalize(options.profile),groupSizeOverride=options.groupSizeOverride??null;
@@ -606,10 +620,8 @@
     const denom=BigInt(w.max),sumUnits=totalsUnits.reduce((s,v)=>s+BigInt(v),0n);
     const pct=totalsUnits.map(v=>ratioPercent(BigInt(v),denom));
     const passed=totalsUnits.filter(v=>percentageAtLeast(BigInt(v),denom,passThreshold)).length;
-    const learnerBand=learnerBands(options.learnerScale,profile);
-    const proficiency=totalsUnits.map(v=>learnerBand.labels[learnerBand.cuts.filter(c=>percentageAtLeast(BigInt(v),denom,c)).length]);
-    const proficiencyCounts=Object.fromEntries(learnerBand.labels.slice().reverse().map(label=>[label,0]));
-    proficiency.forEach(p=>proficiencyCounts[p]++);
+    const views=proficiencyViews(options.learnerScale,profile,sumUnits,denom,n,totalsUnits);
+    const {band:learnerBand,levels:proficiency,counts:proficiencyCounts}=views[0];
     const active=perItem.filter(i=>i.p!==null),N=BigInt(n),binarySum=binaryTotals.reduce((s,v)=>s+BigInt(v),0n),binarySquares=binaryTotals.reduce((s,v)=>s+BigInt(v)*BigInt(v),0n);
     const varianceNumerator=N*binarySquares-binarySum*binarySum,binaryVariance=Number(varianceNumerator)/Number(N*N);
     let kr20=null;
@@ -619,7 +631,7 @@
     }
     const reliability={value:kr20,interpretation:classifyReliability(kr20),negative:kr20!==null&&kr20<0,basis:'Unweighted binary scores',itemCount:active.length,variance:binaryVariance,smallSample:n<10,
       reason:kr20===null?'Requires at least two examinees, two scored items and nonzero binary-score variance.':kr20<0?'Negative reliability — investigate scoring and item relationships.':null};
-    return {total,...desc,mean:Number(sumUnits)/n/w.scale,mps:ratioPercent(sumUnits,denom*BigInt(n)),examineeCount:n,passed,below:n-passed,threshold:passThreshold,totals,pct,learnerBand,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,nominalGroupSize:n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0,groupSizeOverride,profile,classProficiency:ratioBand(sumUnits,denom*BigInt(n),'proficiency',profile),kr20,reliability,methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
+    return {total,...desc,mean:Number(sumUnits)/n/w.scale,mps:ratioPercent(sumUnits,denom*BigInt(n)),examineeCount:n,passed,below:n-passed,threshold:passThreshold,totals,pct,learnerBand,proficiency,proficiencyCounts,perItem,groupPercent,groupSize:groups.g,boundaryTies:groups.ties,groupAvailable:groups.available,nominalGroupSize:n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0,groupSizeOverride,profile,proficiencyViews:views,classProficiency:views[0].classLevel,kr20,reliability,methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
   }
   // Counts-only path intentionally does not infer learner-level statistics.
   function scoreAggregate(parsed,key,points,threshold,modes,choiceCounts,groupPercent=27,options={}){
@@ -648,8 +660,9 @@
       return itemBase(j,correct,n,eligible,null,options,choices,{aggregateOnly:true,optionCountsAvailable:optionCounts,unanswered},profile);
     });
     const total=w.max/w.scale,sumUnits=perItem.reduce((s,i,j)=>s+BigInt(i.correct)*BigInt(w.units[j]),0n),mean=Number(sumUnits)/n/w.scale;
+    const views=proficiencyViews(options.learnerScale,profile,sumUnits,BigInt(w.max),n);
     return {aggregateOnly:true,optionCountsAvailable:optionCounts,total,mean,mps:ratioPercent(sumUnits,BigInt(w.max)*BigInt(n)),examineeCount:n,correctPoints:Number(sumUnits)/w.scale,possiblePoints:total*n,
-      median:null,sd:null,variance:null,lowest:null,highest:null,range:null,passed:null,below:null,threshold,groupPercent,groupSize:0,groupAvailable:false,totals:[],pct:[],proficiency:null,proficiencyCounts:null,perItem,kr20:null,reliability:{value:null,interpretation:null,reason:'Complete learner responses required.'},profile,classProficiency:ratioBand(sumUnits,BigInt(w.max)*BigInt(n),'proficiency',profile),methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
+      median:null,sd:null,variance:null,lowest:null,highest:null,range:null,passed:null,below:null,threshold,groupPercent,groupSize:0,groupAvailable:false,totals:[],pct:[],proficiency:null,proficiencyCounts:null,perItem,kr20:null,reliability:{value:null,interpretation:null,reason:'Complete learner responses required.'},profile,proficiencyViews:views,classProficiency:views[0].classLevel,methodology:{...methodology,version:profiles.version(profile),...([profiles.DEFAULT,profiles.BEA].includes(profile.preset)?{references:profiles.sourceLinks}:{}),interpretation:profiles.description(profile)}};
   }
   function competencyMastery(analysis,points,rows,map){
     requireStat(analysis&&Array.isArray(analysis.perItem)&&Array.isArray(rows)&&Array.isArray(map),'Invalid competency mapping.');

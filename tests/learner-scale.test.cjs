@@ -10,7 +10,7 @@ test('GADGET uses exact individual percentages and leaves all other results inta
  const a=score('gadget'),b=score('bea');
  assert.deepEqual(a.proficiencyCounts,{Beginning:2,Developing:2,'Approaching Proficiency':2,Proficient:2,Advanced:2});
  assert.equal(a.proficiency[1],'Beginning');
- for(const key of ['learnerBand','proficiency','proficiencyCounts']){delete a[key];delete b[key]}
+ for(const key of ['learnerBand','proficiency','proficiencyCounts','proficiencyViews','classProficiency']){delete a[key];delete b[key]}
  assert.deepEqual(a,b);
 });
 test('New records default to GADGET, older profiles retain prior bands',()=>{
@@ -21,4 +21,38 @@ test('New records default to GADGET, older profiles retain prior bands',()=>{
  const a=score('gadget');
  const html=reports.html(reports.build(a,{data:{itemCount:200},reportSettings:{}},{},['performance']));
  assert.match(html,/GADGET 2022/);assert.match(html,/Beginning \(0–&lt;75%\)/);
+});
+test('Dual report counts each learner once per scale, including with mastery selected',()=>{
+ const a=score('both'),g=score('gadget'),b=score('bea');
+ assert.deepEqual(a.proficiencyViews,[g.proficiencyViews[0],b.proficiencyViews[0]]);
+ assert.equal(a.passed,g.passed);
+ const snapshot={data:{itemCount:200},points:Array(200).fill(1),linkedAssessment:{rows:[{id:'r',text:'Test skill'}]},competencyMap:Array(200).fill(0),reportSettings:{learnerScale:'both'}};
+ const bundle=reports.build(a,snapshot,{},['performance','mastery']);
+ assert.equal(bundle.reports.length,2);
+ const html=reports.html(bundle);
+ for(const v of a.proficiencyViews){
+  assert.equal(Object.values(v.counts).reduce((x,y)=>x+y,0),10);
+  assert.ok(html.includes('data-scale="'+v.method+'"'));
+  assert.ok(html.includes('Class proficiency · '+v.band.title));
+ }
+ assert.equal(defaults.read(defaults.merge({},{},{},{learnerScale:'both'}),{}).learnerScale,'both');
+});
+test('Counts only show both class results without individual classifications',()=>{
+ const a=parser.scoreAggregate({entryMode:'aggregate',itemCount:1,examineeCount:10,correctCounts:[7]},null,[1],75,null,[4],27,{learnerScale:'both'});
+ assert.deepEqual(a.proficiencyViews.map(v=>v.classLevel),['Beginning','Nearly Proficient']);
+ assert.equal(a.proficiency,null);
+ assert.ok(a.proficiencyViews.every(v=>!v.levels&&!v.counts));
+});
+test('Report checkboxes keep at least one method and preserve saved choices',()=>{
+ const code=require('node:fs').readFileSync(require.resolve('../item-analysis/app.js'),'utf8');
+ const el=(tag,attrs={})=>({tag,...attrs,children:[],append(...nodes){for(const node of nodes)if(typeof node==='object'){this.children.push(node);node.parentNode=this}}});
+ const create=new Function('el',code.slice(code.indexOf('function proficiencyChecks('),code.indexOf('const reportScales='))+';return proficiencyChecks')(el);
+ const changes=[],ui=create('gadget',v=>changes.push(v),true);
+ const [g,b]=ui.box.children.filter(n=>n.tag==='label').map(n=>n.children[0]);
+ const click=x=>{x.checked=!x.checked;x.onchange()};
+ assert.ok(g.checked&&!b.checked);
+ click(b);assert.equal(ui.value,'both');
+ click(g);click(b);assert.ok(!g.checked&&b.checked);
+ click(g);click(b);assert.deepEqual(changes,['both','bea','both','gadget']);
+ ui.sync('both');assert.ok(g.checked&&b.checked);
 });

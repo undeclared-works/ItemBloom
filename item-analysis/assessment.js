@@ -107,7 +107,7 @@ function evaluate(parser,base,sections){
   check(integer(population,1,20000),'Combined examinee limit exceeded.');
   allFull&&=m==='full';allOptions&&=m==='options';allHaveOptions&&=m!=='correct';
   if(m!=='correct')for(let j=0;j<n;j++)check(!r.points[j]||section.snapshot.key[j]?.length,'Section '+section.name+' has a missing answer key at item '+(j+1)+'.');
-  const a=m==='full'?parser.score(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,learnerScale:base.reportSettings?.learnerScale,groupSizeOverride:sections.length===1?adjustment:null}):parser.scoreAggregate(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile});
+  const a=m==='full'?parser.score(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,learnerScale:base.reportSettings?.learnerScale,groupSizeOverride:sections.length===1?adjustment:null}):parser.scoreAggregate(d,key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,learnerScale:base.reportSettings?.learnerScale});
   analyses.push({id:section.id,name:section.name,mode:m,analysis:a});
   if(m==='full')for(const l of d.learners)learners.push({...l,id:section.id+':'+l.id});
  }
@@ -116,10 +116,10 @@ function evaluate(parser,base,sections){
  else if(allFull)result=parser.score({itemCount:n,examineeCount:population,invalidCells:0,learners},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,learnerScale:base.reportSettings?.learnerScale,groupSizeOverride:adjustment});
  else if(allOptions){
   const optionCounts=Array.from({length:n},(_,j)=>{const counts={};for(const section of sections)for(const [o,v] of Object.entries(section.snapshot.data.optionCounts[j]))counts[o]=(counts[o]||0)+Number(v||0);return counts;});
-  result=parser.scoreAggregate({entryMode:'option-counts',itemCount:n,examineeCount:population,optionCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile});
+  result=parser.scoreAggregate({entryMode:'option-counts',itemCount:n,examineeCount:population,optionCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,learnerScale:base.reportSettings?.learnerScale});
  }else{
   const correctCounts=Array.from({length:n},(_,j)=>analyses.reduce((sum,s)=>sum+s.analysis.perItem[j].correct,0));
-  result=parser.scoreAggregate({entryMode:'aggregate',itemCount:n,examineeCount:population,correctCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile});
+  result=parser.scoreAggregate({entryMode:'aggregate',itemCount:n,examineeCount:population,correctCounts},key,r.points,base.threshold,r.modes,choices,base.groupPercent,{profile,learnerScale:base.reportSettings?.learnerScale});
   if(allHaveOptions){
    check(Array.from({length:n},(_,j)=>analyses.every(s=>JSON.stringify(s.analysis.perItem[j].options.map(o=>o.option))===JSON.stringify(analyses[0].analysis.perItem[j].options.map(o=>o.option)))).every(Boolean),'Section option domains differ; verify response formats before consolidation.');
    result.optionCountsAvailable=true;

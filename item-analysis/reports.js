@@ -115,25 +115,24 @@ function build(a,snapshot,settings={},selected=order){
  const masteryNote='Weighted mastery = earned mapped points ÷ possible mapped points × 100. '+interpretation.mastery+' Response percentage = sum of correct responses ÷ (mapped scored items × examinees) × 100. Proficiency of response percentage: '+interpretation.proficiency+' '+interpretation.reference;
  const add=r=>{if(selected.includes(r.id)&&avail[r.id].available)reports.push(r);};
  const proficiencyBasis=['isabela-bea','deped-bea'].includes(a.profile?.preset)?'DepEd BEA national assessment proficiency scale (2025), adapted for classroom use':a.profile?.preset==='custom'?'Teacher-defined custom proficiency bands':'2026–2027 Item Analysis HTML (historical preset)';
- const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',a.mps],['Class proficiency (MPS)',a.classProficiency]];
+ const metrics=[['Examinees',a.examineeCount],['Scored items',scored.length],['Maximum score',round(a.total)],['Mean score',round(a.mean)],['Mean percentage score (MPS)',a.mps],...a.proficiencyViews.map(v=>['Class proficiency · '+v.band.title,v.classLevel])];
  if(meta.enrolled!==undefined)metrics.unshift(['Enrolled learners',meta.enrolled],['Participation rate',a.examineeCount/meta.enrolled*100]);
  if(full)for(const [k,label] of [['median','Median'],['lowest','Lowest score'],['highest','Highest score'],['range','Range'],['variance','Population variance'],['sd','Population standard deviation']])if(finite(a[k]))metrics.push([label,round(a[k])]);
  if(full&&finite(a.passed))metrics.push(['Passing threshold',a.threshold],['Passed',a.passed],['Below threshold',a.below],['Passing rate',a.passed/a.examineeCount*100]);
  const metricRows=[];for(let i=0;i<metrics.length;i+=4)metricRows.push(metrics.slice(i,i+4).flatMap(x=>x).concat(Array(Math.max(0,4-metrics.slice(i,i+4).length)*2).fill('')));
  const performance=[section('Class statistics',{headers:['Measure','Result','Measure','Result','Measure','Result','Measure','Result'],rows:metricRows,layout:'metric-grid'})];
- if(full&&a.proficiencyCounts){
-  const band=a.learnerBand||globalThis.ItemBloomParser.learnerBands('profile',a.profile);
+ if(full&&a.proficiencyCounts)for(const {band,counts:byLevel,method} of a.proficiencyViews){
   const cuts=[0,...band.cuts];
   const headers=band.labels.slice().map((name,i)=>{
    const range=i+1<cuts.length?cuts[i]+'–<'+cuts[i+1]+'%':cuts[i]===100?'100%':cuts[i]+'–100%';
    return name+' ('+range+')';
   }).reverse();
-  const counts=band.labels.slice().reverse().map(k=>a.proficiencyCounts[k]);
+  const counts=band.labels.slice().reverse().map(k=>byLevel[k]);
   performance.push(section('Learner proficiency · '+band.title,{headers:['Measure',...headers],rows:[
    ['Learners',...counts],['Percentage',...counts.map(v=>100*v/a.examineeCount)]
-  ],layout:'proficiency-distribution'}));
+  ],layout:'proficiency-distribution',method}));
  }
- add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency (MPS) only. '+interpretation.proficiency,(full?'Learner bands use individual percentages. Passing is assessed separately. ':'')+proficiencyBasis+'.',...notesSmall]));
+ add(doc('performance',performance,['MPS = total weighted earned points ÷ total possible points × 100.',...(full?['Descriptive variance uses the population denominator N.']:[])],['Class proficiency uses MPS.'+(full?' Each table groups the same learners by individual score. Passing is assessed separately.':''),...(!full?a.proficiencyViews.map(({band})=>band.title+' · '+band.labels.map((name,i)=>name+' ≥'+(band.cuts[i-1]||0)+'%').join(', ')):[]),...notesSmall]));
  if(avail.mastery.available){
   const all=rankMastery(cm.rows.filter(c=>c.mastery!==null).slice().sort((x,y)=>x.mastery-y.mastery||x.index-y.index));
   add(doc('mastery',[section('Competencies ranked from lowest to highest mastery',table(['Rank','Learning competency','Items','Correct responses','Possible responses','Response %','Proficiency (response %)','Weighted mastery','Mastery interpretation'],all.map(c=>[c.rank,c.text,itemNums(map,scored,c.index),c.correctResponses,c.possibleResponses,c.responsePercentage,c.responseProficiency,c.mastery,reportMasteryBand(c)])),['Mapped scored items: '+(scored.length-cm.unmapped)+' of '+scored.length+'; unmapped: '+cm.unmapped+'; excluded zero-weight items: '+cm.excluded+'. Competencies without scored mapped items: '+(cm.rows.length-all.length)+'. Rank 1 = lowest observed weighted mastery; ties share rank.']),competencyDistributionSection(reportAnalysis,meta.legacyCompetencyComparison)],[masteryNote.replace(interpretation.mastery,reportMasteryLegend)],['Weighted mastery (seven BEA levels): '+reportMasteryLegend,'Response proficiency: '+interpretation.proficiency,'Response percentage counts correct responses equally; weighted mastery uses assigned points. '+proficiencyBasis+'.',...notesSmall]));
@@ -178,13 +177,13 @@ function build(a,snapshot,settings={},selected=order){
  if(selected.includes('performance')&&selected.includes('mastery')&&avail.mastery.available){
   const summary=reports.find(r=>r.id==='performance'),mastery=reports.find(r=>r.id==='mastery');
   if(summary&&mastery){
-   const stats=summary.parts[0],learner=summary.parts[1],ranked=mastery.parts[0],distribution=mastery.parts[1];
+   const stats=summary.parts[0],learners=summary.parts.slice(1),ranked=mastery.parts[0],distribution=mastery.parts[1];
    stats.layout='metric-grid';
-   if(learner)learner.layout='compact-table';
+   for(const learner of learners)learner.table.layout='compact-table';
    distribution.layout='competency-distribution';
    summary.layout='final-summary';
    summary.title='PERFORMANCE SUMMARY AND MASTERY REPORT';
-   summary.parts=[stats,...(learner?[learner]:[]),distribution];
+   summary.parts=[stats,...learners,distribution];
    summary.legendsAfterPart=summary.parts.length-2;
    summary.omitSignatures=true;
    mastery.layout='final-mastery';
@@ -207,7 +206,7 @@ function htmlTable(t,repeat){
  const rows=t.rows.map(row=>'<tr>'+row.map((v,j)=>'<td>'+lines(formatCell(v,t.headers[j],row,j))+'</td>').join('')+'</tr>').join('');
  if(t.layout==='metric-grid')return '<table class="metric-grid"><tbody>'+rows+'</tbody></table>';
  const head='<thead><tr>'+t.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead>';
- return '<table class="'+esc(t.layout||'')+'">'+head+'<tbody>'+rows+'</tbody></table>';
+ return '<table class="'+esc(t.layout||'')+'"'+(t.method?' data-scale="'+esc(t.method)+'"':'')+'>'+head+'<tbody>'+rows+'</tbody></table>';
 }
 function paginateReports(pageWidth, pageHeight, repeatHeadings) {
  const doc = document;

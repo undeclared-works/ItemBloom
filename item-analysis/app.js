@@ -278,6 +278,35 @@ function chosenReports(available){
  const selected=valid.filter(id=>wanted.includes(id));
  return selected.length?selected:valid.slice(0,1);
 }
+function proficiencyChecks(value,changed,compact=false){
+ const box=el('fieldset',{class:'proficiencyChecks'});
+ box.append(el('legend',{},'Learner & class proficiency'));
+ const opts=[['gadget','GADGET'],['bea','DepEd BEA']];
+ opts.push(['profile','Follow statistical preset']);
+ const inputs=new Map(),note=el('small',{role:'status'});
+ function sync(next){
+  value=next;
+  for(const [key,tick] of inputs){tick.checked=next===key||(next==='both'&&key!=='profile');tick.parentNode.hidden=key==='profile'&&next!=='profile'&&compact}
+  note.textContent='';
+ }
+ for(const [key,name] of opts){
+  const tick=el('input',{type:'checkbox',value:key}),label=el('label');
+  inputs.set(key,tick);label.append(tick,name);box.append(label);
+  tick.onchange=()=>{
+   let next;
+   if(key==='profile')next=tick.checked?'profile':null;
+   else next=inputs.get('gadget').checked?(inputs.get('bea').checked?'both':'gadget'):inputs.get('bea').checked?'bea':null;
+   if(!next){sync(value);note.textContent='Keep one method selected.';return}
+   sync(next);changed(next);
+  };
+ }
+ box.append(note);sync(value);
+ return {box,sync,get value(){return value}};
+}
+const reportScales=proficiencyChecks('gadget',value=>{
+ state.reportSettings.learnerScale=value;
+ invalidateAnalysis();recalculate();scheduleWorkspaceSave();
+},true);
 function updateChoices(available){
  const selected=available?chosenReports(available):[];
  for(const [id,tick] of picks){
@@ -285,6 +314,9 @@ function updateChoices(available){
   tick.checked=selected.includes(id);
   tick.parentNode.title=tick.disabled?(available?.[id].reason||'Complete results to view reports.'):'Include in preview and export';
  }
+ reportScales.box.hidden=!selected.some(id=>id==='performance'||id==='consolidated');
+ const scale=state.reportSettings?.learnerScale||'gadget';
+ reportScales.sync(scale);
  $('selectReports').disabled=!selected.length;
  return selected;
 }
@@ -301,7 +333,7 @@ function chooseReports(){
 for(const id of reports.order){
  const line=el('label',{class:'reportPick'}),tick=el('input',{type:'checkbox',id:'pick-'+id});
  tick.disabled=true;tick.onchange=chooseReports;picks.set(id,tick);
- line.append(tick,id==='intervention'?'Strategic Intervention Plan':reports.titles[id]);$('finalChoices').append(line);
+ line.append(tick,id==='intervention'?'Strategic Intervention Plan':reports.titles[id]);$('finalChoices').append(line);if(id==='performance')line.after(reportScales.box);
 }
 $('selectReports').onclick=()=>{for(const tick of picks.values())tick.checked=!tick.disabled;chooseReports()};
 function snapshotInfo(){
@@ -643,7 +675,7 @@ function scoreColumn(title,rows,col,byItem){
  }:null);
 }
 // Keep learner identities out of report HTML, print, Word and Excel.
-function showProficiencyGroup(level,title){
+function showProficiencyGroup(view,level,title){
  const a=state.analysis;
  if(!a?.proficiency)return;
  const records=[];
@@ -653,14 +685,14 @@ function showProficiencyGroup(level,title){
   const assigned=primary?state.sectionsText.trim():section.name;
   for(const learner of section.snapshot.data.learners){
    const i=index++;
-   if(a.proficiency[i]!==level)continue;
+   if(view.levels[i]!==level)continue;
    const sectionName=assigned||learner.section||state.linkedAssessment?.section||'—';
    const name=learner.nameMissing?'Learner '+(i+1)+' (unnamed)':learner.name;
    const roll=learner.roster&&learner.roster!=='0'?learner.roster:'—';
    records.push([name,roll,sectionName,a.totals[i]+' / '+a.total,decimal(a.pct[i])+'%']);
   }
  }
- if(index!==a.examineeCount||records.length!==a.proficiencyCounts[level]){
+ if(index!==a.examineeCount||records.length!==view.counts[level]){
   alert('Results have changed. Reopen My Reports to refresh the list.');return;
  }
  const dialog=el('dialog',{class:'learnerList','aria-label':title});
@@ -731,6 +763,7 @@ $('livePaper').onload=()=>{
  const metaKeys={'Grade':'grade','Grade Level':'grade','Subject':'subject','Learning Area':'subject','Term':'term','Assessment type':'testType','School year':'schoolYear','School':'school','Teacher':'teacher','School Head':'approvedBy','Interpretation preset':'profile'};
  function metric(title,value){
   if(/criterion|threshold|^passed$|passing rate/i.test(title))return openAnalysisSettings('threshold');
+  if(/^Class proficiency/i.test(title))return openAnalysisSettings('learnerScale');
   if(/proficiency|interpretation/i.test(title))return openAnalysisSettings('proficiency');
   if(/target learner/i.test(title))return planColumn('target',title);
   if(/^(Class|Section\(s\))$/.test(title))return sectionColumn();
@@ -770,9 +803,9 @@ $('livePaper').onload=()=>{
     }
     continue;
    }
-   const distribution=id==='performance'&&table.matches('.proficiency-distribution,.compact-table')&&state.analysis.proficiencyCounts;
+   const distribution=id==='performance'&&table.dataset.scale&&state.analysis.proficiencyViews.find(v=>v.method===table.dataset.scale);
    if(distribution)edit(section.querySelector('h2'),'Change learner proficiency scale',()=>openAnalysisSettings('learnerScale'));
-   const levels=distribution?state.analysis.learnerBand.labels.slice().reverse():[];
+   const levels=distribution?distribution.band.labels.slice().reverse():[];
    const item=['items','reconstruction','distractors'].includes(id);
    for(const head of table.tHead?.rows[0].cells||[]){
     const col=head.cellIndex,title=head.textContent.trim();
@@ -784,7 +817,7 @@ $('livePaper').onload=()=>{
      if(distribution){
       if(col===0)edit(cell,'Learner proficiency settings',()=>openAnalysisSettings('learnerScale'));
       else{
-       edit(cell,'View learners · '+title,()=>showProficiencyGroup(levels[col-1],title));
+       edit(cell,'View learners · '+title,()=>showProficiencyGroup(distribution,levels[col-1],distribution.band.title+' · '+title));
        if(cell!==head)cell.tabIndex=-1;
       }
       continue;
@@ -1477,7 +1510,7 @@ function renderStatisticalDetails(a){
  const box=$('statisticalDetails');clear(box);if(a.scope)box.append(el('p',{class:'subtle'},'Analysis scope: '+a.scope.sections.map(s=>s.name+' ('+s.examinees+')').join(' + ')));
  box.append(el('p',{class:'subtle'},'Median: '+decimal(a.median)+' · Low: '+decimal(a.lowest)+' · High: '+decimal(a.highest)+' · Range: '+decimal(a.range)+' · Population variance: '+decimal(a.variance)));
  box.append(el('p',{class:'subtle'},'KR-20: '+(a.reliability.interpretation||'Unavailable')+' · '+([a.reliability.reason||a.reliability.basis||'',a.reliability.smallSample?'Small sample — interpret cautiously.':''].filter(Boolean).join(' · '))));
- if(a.proficiencyCounts)box.append(el('p',{class:'subtle'},'Learner proficiency: '+Object.entries(a.proficiencyCounts).map(([name,n])=>name+' '+n).join(' · ')));
+ if(a.proficiencyCounts)for(const v of a.proficiencyViews)box.append(el('p',{class:'subtle'},'Learner proficiency · '+v.band.title+' · '+Object.entries(v.counts).map(([name,n])=>name+' '+n).join(' · ')));
  if(state.linkedAssessment?.rows?.length){
   try{
    a.competencyMastery=parser.competencyMastery(a,state.points,state.linkedAssessment.rows,state.competencyMap);
@@ -1496,7 +1529,7 @@ function renderStatisticalDetails(a){
  for(const url of a.methodology.references){const p=el('p',{class:'subtle'}),link=el('a',{href:url,target:'_blank',rel:'noopener noreferrer'},url);p.append(link);details.append(p);}box.append(details);
 }
 function renderAnalysis(){const a=state.analysis;if(!a)return;
- const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},{v:a.classProficiency,l:'Class proficiency (MPS)'},{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:Number.isFinite(a.kr20)?a.kr20.toFixed(4):'—',l:'KR-20 (unweighted binary)'}];
+ const cards=[{v:String(a.examineeCount),l:'Examinees'},{v:String(state.data.itemCount),l:'Items'},{v:decimal(a.mps)+'%',l:'MPS'},...a.proficiencyViews.map(view=>({v:view.classLevel,l:'Class proficiency · '+view.band.title})),{v:decimal(a.mean)+' / '+decimal(a.total),l:'Mean score'},{v:decimal(a.sd),l:'Population SD'},{v:Number.isFinite(a.kr20)?a.kr20.toFixed(4):'—',l:'KR-20 (unweighted binary)'}];
  const sum=$('analysisSummary');clear(sum);cards.forEach(c=>{const card=el('div',{class:'metric'});card.append(el('strong',{},c.v),el('small',{},c.l));sum.append(card)});
  $('passCounts').textContent=a.aggregateOnly?'Option/correct counts do not reveal which answers belong to each learner. Individual passing rates and reliability are unavailable.':`${a.passed} reached ${a.threshold}% · ${a.below} below (${decimal(a.passed/a.examineeCount*100)}% passed)`;
  $('passThreshold').disabled=!!a.aggregateOnly;
@@ -1640,16 +1673,17 @@ async function openAnalysisSettings(focus){
  let currentProfile=profileAPI.normalize(globalMode?defaults.statisticalProfile:state.statisticalProfile);
  for(const [value,text] of [['isabela-bea','SDO Isabela 2026 + DepEd BEA + CTT (default)'],['deped-bea','DepEd BEA + research-based CTT (historical)'],['gadget-supplied','GADGET 2022 — historical compatibility'],['legacy-v1','Legacy ItemBloom 1.0'],['custom','Custom interpretation ranges']])profileSelect.append(el('option',{value},text));
  profileSelect.value=currentProfile.preset;body.append(el('h3',{},'Statistical interpretation presets'),label('Interpretation preset',profileSelect),profileInfo,cutoffGrid);
- const learnerSelect=el('select',{'aria-label':'Learner proficiency scale'});
- for(const [value,name] of [['gadget','GADGET 2022 (default)'],['bea','DepEd BEA (adapted)'],['profile','Follow statistical preset']])learnerSelect.append(el('option',{value},name));
- learnerSelect.value=old.learnerScale|| (globalMode?'gadget':'profile');
  const learnerNote=el('p',{class:'subtle'});
- const showScale=()=>{
-  const band=parser.learnerBands(learnerSelect.value,currentProfile);
-  learnerNote.textContent=band.labels.map((name,i)=>name+' '+(band.cuts[i-1]??0)+(i<band.cuts.length?'–<'+band.cuts[i]:'–100')+'%').join(' · ')+'. Based on individual test percentages. Class MPS and the passing threshold are separate.';
- };
- learnerSelect.onchange=showScale;profileSelect.addEventListener('change',showScale);
- body.append(label('Learner proficiency scale',learnerSelect),learnerNote);showScale();
+ const learnerSelect=proficiencyChecks(old.learnerScale||(globalMode?'gadget':'profile'),()=>showScale());
+ function showScale(){
+  const value=learnerSelect.value;
+  learnerNote.textContent=(value==='both'?['gadget','bea']:[value]).map(method=>{
+   const band=parser.learnerBands(method,currentProfile);
+   return band.title+' · '+band.labels.map((name,i)=>name+' '+(band.cuts[i-1]??0)+(i<band.cuts.length?'–<'+band.cuts[i]:'–100')+'%').join(' · ');
+  }).join(' / ')+'. Class levels use MPS. Passing is assessed separately.';
+ }
+ profileSelect.addEventListener('change',showScale);
+ body.append(learnerSelect.box,learnerNote);showScale();
  const override=input('Adjusted number of high / low group',globalMode?'':state.groupSizeOverride??'','number',{min:'1',max:'10000',step:'1',placeholder:'Automatic'});
  const groupPreview=el('p',{class:'subtle',role:'status'});function updateGroupPreview(){if(globalMode)return;const selected=selectedSections(),n=selected.reduce((sum,s)=>sum+s.snapshot.data.examineeCount,0),nominal=n>=2?Math.max(1,Math.min(Math.floor(n/2),Math.round(n*groupPercent/100))):0;groupPreview.textContent='Selected examinees: '+n+' · nominal per tail: '+nominal+' · adjusted per tail: '+(override.value.trim()||nominal)+(selected.some(s=>assessment.mode(s.snapshot.data)!=='full')?' · Discrimination not available for mixed/aggregate data.':'');}override.addEventListener('input',updateGroupPreview);updateGroupPreview();
  if(!globalMode)body.append(label('Adjusted number per upper/lower group (optional)',override),groupPreview,el('p',{class:'subtle'},'Blank uses the nominal percentage. Manual adjustment is applied to the selected population only; it must not exceed half the examinees. The GADGET 27-to-32 adjustment rule has not been verified.'));
@@ -1727,7 +1761,7 @@ async function openAnalysisSettings(focus){
   const keep=new Set([body.firstChild]);
   const include=node=>{while(node&&node.parentElement!==body)node=node.parentElement;if(node)keep.add(node)};
   if(focus==='learnerScale'){
-   include(learnerSelect);include(learnerNote);body.firstChild.textContent='Learner proficiency';
+   include(learnerSelect.box);include(learnerNote);body.firstChild.textContent='Proficiency reporting';
   }else if(focus==='threshold'){
    [passInput,usePassing,goalInput].forEach(include);body.firstChild.textContent='Passing and intervention targets';
   }else if(['profile','difficulty','proficiency','discrimination','mastery'].includes(focus)){
