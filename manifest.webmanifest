@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "ItemBloom TOS & Item Analysis (Beta 21 RC1)",
-  "short_name": "ItemBloom Beta 21 RC1",
-  "description": "ItemBloom beta: offline-first Table of Specifications and browser-local ZipGrade/EvalBee CSV/Excel item analysis.",
+  "name": "ItemBloom",
+  "short_name": "ItemBloom",
+  "description": "Table of Specifications, Test Maker, Item Analysis and SIMplify.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,16 +10,16 @@
   "theme_color": "#265d91",
   "icons": [
     {
-      "src": "icons/icon-192.png",
+      "src": "app/home/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "app/home/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
